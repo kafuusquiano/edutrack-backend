@@ -1,0 +1,11 @@
+target/
+.mvn/
+*.class
+*.jar
+!**/src/main/**
+.env
+.env.*
+!.env.example
+.idea/
+*.iml
+.DS_Store

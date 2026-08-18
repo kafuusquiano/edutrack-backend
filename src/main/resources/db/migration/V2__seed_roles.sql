@@ -1,0 +1,1 @@
+-- Inserción de roles iniciales: ESTUDIANTE, EMPRESA, COORDINADOR

@@ -1,0 +1,1 @@
+-- Índices para optimización de consultas frecuentes

@@ -1,0 +1,2 @@
+-- Creación del esquema inicial de EduTrack
+-- Tablas: usuarios, roles, empresas, convenios, solicitudes, horas, documentos, evaluaciones, notificaciones, auditoria
