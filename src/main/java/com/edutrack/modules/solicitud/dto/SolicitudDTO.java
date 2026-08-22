@@ -1,2 +1,33 @@
 package com.edutrack.modules.solicitud.dto;
 // DTO de solicitud
+import com.edutrack.modules.solicitud.entity.EstadoSolicitud;
+import lombok.Builder;
+import lombok.Data;
+import java.time.LocalDate;
+
+@Data
+@Builder
+public class SolicitudDTO {
+    private Long id;
+    private EstadoSolicitud estado;
+    private LocalDate fechaInicio;
+    private LocalDate fechaFin;
+    private String descripcion;
+    private Boolean evaluada;
+    private EstudianteInfo estudiante;
+    private EmpresaInfo empresa;
+
+    @Data @Builder
+    public static class EstudianteInfo {
+        private Long id;
+        private String nombre;
+        private String email;
+        private String carrera;
+    }
+
+    @Data @Builder
+    public static class EmpresaInfo {
+        private Long id;
+        private String nombre;
+    }
+}

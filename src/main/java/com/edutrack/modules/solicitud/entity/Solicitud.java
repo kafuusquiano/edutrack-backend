@@ -1,2 +1,57 @@
 package com.edutrack.modules.solicitud.entity;
 // Entidad Solicitud (estudiante, empresa, convenio, estado)
+import com.edutrack.modules.convenio.entity.Convenio;
+import com.edutrack.modules.empresa.entity.Empresa;
+import com.edutrack.modules.usuario.entity.Usuario;
+import jakarta.persistence.*;
+import lombok.*;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+
+@Entity
+@Table(name = "solicitudes")
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
+public class Solicitud {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @ManyToOne
+    @JoinColumn(name = "estudiante_id", nullable = false)
+    private Usuario estudiante;
+
+    @ManyToOne
+    @JoinColumn(name = "empresa_id", nullable = false)
+    private Empresa empresa;
+
+    @ManyToOne
+    @JoinColumn(name = "convenio_id")
+    private Convenio convenio;
+
+    @Column(nullable = false)
+    private LocalDate fechaInicio;
+
+    @Column(nullable = false)
+    private LocalDate fechaFin;
+
+    private String descripcion;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private EstadoSolicitud estado = EstadoSolicitud.PENDIENTE;
+
+    private Boolean evaluada = false;
+
+    @Column(updatable = false)
+    private LocalDateTime creadoEn;
+
+    @PrePersist
+    protected void onCreate() {
+        creadoEn = LocalDateTime.now();
+    }
+}

@@ -1,2 +1,13 @@
 package com.edutrack.modules.solicitud.repository;
 // Consultas JPA de solicitud
+import com.edutrack.modules.solicitud.entity.EstadoSolicitud;
+import com.edutrack.modules.solicitud.entity.Solicitud;
+import org.springframework.data.jpa.repository.JpaRepository;
+import java.util.List;
+
+public interface SolicitudRepository extends JpaRepository<Solicitud, Long> {
+    List<Solicitud> findByEstudianteId(Long estudianteId);
+    List<Solicitud> findByEmpresaId(Long empresaId);
+    List<Solicitud> findByEstado(EstadoSolicitud estado);
+    long countByEstado(EstadoSolicitud estado);
+}
