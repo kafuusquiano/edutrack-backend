@@ -1,12 +1,16 @@
 package com.edutrack.modules.reporte.controller;
 // Endpoints de KPIs: convenios activos, estudiantes en riesgo
+
 import com.edutrack.common.response.ApiResponse;
 import com.edutrack.modules.reporte.dto.ReporteDTO;
 import com.edutrack.modules.reporte.service.ReporteService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 
@@ -25,5 +29,16 @@ public class ReporteController {
     @GetMapping("/estudiantes-riesgo")
     public ResponseEntity<ApiResponse<List<Map<String, Object>>>> getEstudiantesRiesgo() {
         return ResponseEntity.ok(ApiResponse.ok(reporteService.getEstudiantesRiesgo()));
+    }
+
+    @GetMapping("/exportar")
+    public ResponseEntity<byte[]> exportarExcel() throws IOException {
+        byte[] excel = reporteService.exportarExcel();
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        "attachment; filename=reporte-edutrack.xlsx")
+                .contentType(MediaType.parseMediaType(
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+                .body(excel);
     }
 }

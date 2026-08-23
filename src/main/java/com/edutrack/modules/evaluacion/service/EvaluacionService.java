@@ -1,2 +1,59 @@
 package com.edutrack.modules.evaluacion.service;
 // Lógica de evaluación empresa→estudiante y estudiante→empresa
+import com.edutrack.common.exception.BadRequestException;
+import com.edutrack.common.exception.ResourceNotFoundException;
+import com.edutrack.modules.evaluacion.dto.EvaluacionDTO;
+import com.edutrack.modules.evaluacion.entity.Evaluacion;
+import com.edutrack.modules.evaluacion.repository.EvaluacionRepository;
+import com.edutrack.modules.solicitud.entity.Solicitud;
+import com.edutrack.modules.solicitud.repository.SolicitudRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+
+import java.util.List;
+import java.util.Map;
+
+@Service
+@RequiredArgsConstructor
+public class EvaluacionService {
+
+    private final EvaluacionRepository evaluacionRepository;
+    private final SolicitudRepository  solicitudRepository;
+
+    public List<Evaluacion> getBySolicitud(Long solicitudId) {
+        return evaluacionRepository.findBySolicitudId(solicitudId);
+    }
+
+    public Evaluacion create(EvaluacionDTO dto) {
+        Solicitud solicitud = solicitudRepository.findById(dto.getSolicitudId())
+                .orElseThrow(() -> new ResourceNotFoundException("Solicitud no encontrada"));
+
+        // Verificar que no exista ya una evaluación del mismo tipo
+        evaluacionRepository.findBySolicitudIdAndTipo(dto.getSolicitudId(), dto.getTipo())
+                .ifPresent(e -> { throw new BadRequestException("Ya existe una evaluación de este tipo para esta solicitud"); });
+
+        Map<String, Integer> p = dto.getPuntajes();
+
+        Evaluacion evaluacion = Evaluacion.builder()
+                .solicitud(solicitud)
+                .tipo(dto.getTipo())
+                .puntualidad(    p.getOrDefault("puntualidad",     0))
+                .responsabilidad(p.getOrDefault("responsabilidad", 0))
+                .trabajoEquipo(  p.getOrDefault("trabajo_equipo",  0))
+                .conocimientos(  p.getOrDefault("conocimientos",   0))
+                .comunicacion(   p.getOrDefault("comunicacion",    0))
+                .comentario(dto.getComentario())
+                .build();
+
+        Evaluacion saved = evaluacionRepository.save(evaluacion);
+
+        // Marcar solicitud como evaluada si ambas evaluaciones existen
+        List<Evaluacion> evaluaciones = evaluacionRepository.findBySolicitudId(dto.getSolicitudId());
+        if (evaluaciones.size() >= 2) {
+            solicitud.setEvaluada(true);
+            solicitudRepository.save(solicitud);
+        }
+
+        return saved;
+    }
+}

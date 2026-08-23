@@ -1,11 +1,9 @@
 package com.edutrack.modules.horas.controller;
 // Endpoints para registrar y consultar horas acumuladas
-import com.edutrack.common.exception.ResourceNotFoundException;
 import com.edutrack.common.response.ApiResponse;
 import com.edutrack.modules.horas.dto.RegistroHorasDTO;
 import com.edutrack.modules.horas.entity.RegistroHoras;
-import com.edutrack.modules.horas.repository.RegistroHorasRepository;
-import com.edutrack.modules.solicitud.repository.SolicitudRepository;
+import com.edutrack.modules.horas.service.RegistroHorasService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -19,30 +17,30 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class RegistroHorasController {
 
-    private final RegistroHorasRepository horasRepository;
-    private final SolicitudRepository solicitudRepository;
+    private final RegistroHorasService horasService;
 
-    @GetMapping("/solicitud/{id}")
-    public ResponseEntity<ApiResponse<List<RegistroHoras>>> getBySolicitud(@PathVariable Long id) {
-        return ResponseEntity.ok(ApiResponse.ok(horasRepository.findBySolicitudId(id)));
+    @GetMapping("/solicitud/{solicitudId}")
+    public ResponseEntity<ApiResponse<List<RegistroHoras>>> getBySolicitud(
+            @PathVariable Long solicitudId) {
+        return ResponseEntity.ok(ApiResponse.ok(horasService.getBySolicitud(solicitudId)));
     }
 
-    @GetMapping("/total/{id}")
-    public ResponseEntity<ApiResponse<Map<String, Integer>>> getTotal(@PathVariable Long id) {
-        Integer total = horasRepository.sumHorasBySolicitudId(id);
-        return ResponseEntity.ok(ApiResponse.ok(Map.of("total", total)));
+    @GetMapping("/total/{solicitudId}")
+    public ResponseEntity<ApiResponse<Map<String, Integer>>> getTotal(
+            @PathVariable Long solicitudId) {
+        return ResponseEntity.ok(ApiResponse.ok(horasService.getTotalHoras(solicitudId)));
     }
 
     @PostMapping
-    public ResponseEntity<ApiResponse<RegistroHoras>> registrar(@Valid @RequestBody RegistroHorasDTO dto) {
-        var solicitud = solicitudRepository.findById(dto.getSolicitudId())
-                .orElseThrow(() -> new ResourceNotFoundException("Solicitud no encontrada"));
-        RegistroHoras rh = RegistroHoras.builder()
-                .solicitud(solicitud)
-                .fecha(dto.getFecha())
-                .horas(dto.getHoras())
-                .descripcion(dto.getDescripcion())
-                .build();
-        return ResponseEntity.ok(ApiResponse.ok("Horas registradas", horasRepository.save(rh)));
+    public ResponseEntity<ApiResponse<RegistroHoras>> registrar(
+            @Valid @RequestBody RegistroHorasDTO dto) {
+        return ResponseEntity.ok(ApiResponse.ok(
+                "Horas registradas", horasService.registrar(dto)));
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<ApiResponse<Void>> eliminar(@PathVariable Long id) {
+        horasService.eliminar(id);
+        return ResponseEntity.ok(ApiResponse.ok("Registro eliminado", null));
     }
 }

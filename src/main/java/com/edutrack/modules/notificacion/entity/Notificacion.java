@@ -28,6 +28,8 @@ public class Notificacion {
     @Column(nullable = false)
     private String mensaje;
 
+    private String tipo; // INFO, ALERTA, EXITO
+
     private Boolean leida = false;
 
     @Column(updatable = false)

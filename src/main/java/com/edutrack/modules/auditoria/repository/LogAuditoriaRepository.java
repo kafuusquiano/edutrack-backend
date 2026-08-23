@@ -3,4 +3,9 @@ package com.edutrack.modules.auditoria.repository;
 import com.edutrack.modules.auditoria.entity.LogAuditoria;
 import org.springframework.data.jpa.repository.JpaRepository;
 
-public interface LogAuditoriaRepository extends JpaRepository<LogAuditoria, Long> {}
+import java.util.List;
+
+public interface LogAuditoriaRepository extends JpaRepository<LogAuditoria, Long> {
+    List<LogAuditoria> findByUsuarioOrderByFechaDesc(String usuario);
+    List<LogAuditoria> findByEntidadOrderByFechaDesc(String entidad);
+}

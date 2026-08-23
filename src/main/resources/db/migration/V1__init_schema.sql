@@ -96,6 +96,7 @@ CREATE TABLE notificaciones (
     usuario_id  BIGINT NOT NULL,
     titulo      VARCHAR(200) NOT NULL,
     mensaje     TEXT NOT NULL,
+    tipo        VARCHAR(20) DEFAULT 'INFO',
     leida       BOOLEAN DEFAULT FALSE,
     creado_en   DATETIME,
     FOREIGN KEY (usuario_id) REFERENCES usuarios(id)
