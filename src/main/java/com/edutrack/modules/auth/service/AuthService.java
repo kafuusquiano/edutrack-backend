@@ -24,14 +24,23 @@ public class AuthService {
     private final AuthenticationManager authenticationManager;
 
     public AuthResponse login(LoginRequest request) {
+    try {
         authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(request.getEmail(), request.getPassword())
+            new UsernamePasswordAuthenticationToken(
+                request.getEmail(), 
+                request.getPassword()
+            )
         );
-        Usuario usuario = usuarioRepository.findByEmail(request.getEmail())
-                .orElseThrow(() -> new BadRequestException("Credenciales incorrectas"));
-        String token = jwtUtils.generateToken(usuario.getEmail());
-        return buildResponse(token, usuario);
+    } catch (Exception e) {
+        throw new BadRequestException("Credenciales incorrectas: " + e.getMessage());
     }
+
+    Usuario usuario = usuarioRepository.findByEmail(request.getEmail())
+            .orElseThrow(() -> new BadRequestException("Usuario no encontrado"));
+
+    String token = jwtUtils.generateToken(usuario.getEmail());
+    return buildResponse(token, usuario);
+}
 
     public AuthResponse register(RegisterRequest request) {
         if (usuarioRepository.existsByEmail(request.getEmail())) {
