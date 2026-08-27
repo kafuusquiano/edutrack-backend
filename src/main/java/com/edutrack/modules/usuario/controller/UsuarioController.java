@@ -1,9 +1,12 @@
 package com.edutrack.modules.usuario.controller;
-// Endpoints CRUD de usuarios
+
 import com.edutrack.common.response.ApiResponse;
+import com.edutrack.modules.auth.dto.CambiarPasswordRequest;
+import com.edutrack.modules.usuario.dto.UsuarioDTO;
+import com.edutrack.modules.usuario.dto.UsuarioRequestDTO;
 import com.edutrack.modules.usuario.entity.Rol;
-import com.edutrack.modules.usuario.entity.Usuario;
 import com.edutrack.modules.usuario.service.UsuarioService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -19,28 +22,55 @@ public class UsuarioController {
 
     private final UsuarioService usuarioService;
 
+    // ─── Consultas ──────────────────────────────────────────────────────────
+
     @GetMapping
-    public ResponseEntity<ApiResponse<List<Usuario>>> getAll() {
+    public ResponseEntity<ApiResponse<List<UsuarioDTO>>> getAll() {
         return ResponseEntity.ok(ApiResponse.ok(usuarioService.getAll()));
     }
 
     @GetMapping("/rol/{rol}")
-    public ResponseEntity<ApiResponse<List<Usuario>>> getByRol(@PathVariable Rol rol) {
+    public ResponseEntity<ApiResponse<List<UsuarioDTO>>> getByRol(@PathVariable Rol rol) {
         return ResponseEntity.ok(ApiResponse.ok(usuarioService.getByRol(rol)));
     }
 
     @GetMapping("/perfil")
-    public ResponseEntity<ApiResponse<Usuario>> getPerfil(
+    public ResponseEntity<ApiResponse<UsuarioDTO>> getPerfil(
             @AuthenticationPrincipal UserDetails userDetails) {
-        return ResponseEntity.ok(ApiResponse.ok(
-                usuarioService.getByEmail(userDetails.getUsername())));
+        return ResponseEntity.ok(
+                ApiResponse.ok(usuarioService.getByEmail(userDetails.getUsername())));
     }
 
+    // ─── Actualizar datos ────────────────────────────────────────────────────
+
     @PutMapping("/{id}")
-    public ResponseEntity<ApiResponse<Usuario>> update(
+    public ResponseEntity<ApiResponse<UsuarioDTO>> update(
             @PathVariable Long id,
-            @RequestBody Usuario datos) {
-        return ResponseEntity.ok(ApiResponse.ok(
-                "Perfil actualizado", usuarioService.update(id, datos)));
+            @Valid @RequestBody UsuarioRequestDTO datos) {
+        return ResponseEntity.ok(
+                ApiResponse.ok("Perfil actualizado", usuarioService.update(id, datos)));
+    }
+
+    // ─── Cambio de password en 2 pasos ──────────────────────────────────────
+
+    @PostMapping("/solicitar-codigo-password")
+    public ResponseEntity<ApiResponse<Void>> solicitarCodigo(
+            @AuthenticationPrincipal UserDetails userDetails) {
+        usuarioService.solicitarCodigoCambioPassword(userDetails.getUsername());
+        return ResponseEntity.ok(
+                ApiResponse.ok("Código enviado a tu correo electrónico", null));
+    }
+
+    @PostMapping("/cambiar-password")
+    public ResponseEntity<ApiResponse<Void>> cambiarPassword(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @Valid @RequestBody CambiarPasswordRequest req) {
+        usuarioService.cambiarPassword(
+                userDetails.getUsername(),
+                req.getCodigo(),
+                req.getNuevaPassword(),
+                req.getConfirmarPassword());
+        return ResponseEntity.ok(
+                ApiResponse.ok("Contraseña actualizada correctamente", null));
     }
 }

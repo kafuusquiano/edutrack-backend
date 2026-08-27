@@ -1,45 +1,155 @@
 package com.edutrack.modules.usuario.service;
-// Lógica de negocio de usuarios
+
+import com.edutrack.common.exception.BadRequestException;
 import com.edutrack.common.exception.ResourceNotFoundException;
+import com.edutrack.common.service.EmailService;
+import com.edutrack.modules.usuario.dto.UsuarioDTO;
+import com.edutrack.modules.usuario.dto.UsuarioRequestDTO;
+import com.edutrack.modules.usuario.entity.CodigoVerificacion;
 import com.edutrack.modules.usuario.entity.Rol;
 import com.edutrack.modules.usuario.entity.Usuario;
+import com.edutrack.modules.usuario.repository.CodigoVerificacionRepository;
 import com.edutrack.modules.usuario.repository.UsuarioRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.security.SecureRandom;
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class UsuarioService {
 
-    private final UsuarioRepository usuarioRepository;
+    private final UsuarioRepository            usuarioRepository;
+    private final CodigoVerificacionRepository codigoRepo;
+    private final EmailService                 emailService;
+    private final PasswordEncoder              passwordEncoder;
 
-    public List<Usuario> getAll() {
-        return usuarioRepository.findAll();
+    private static final String TIPO_CAMBIO_PASSWORD = "CAMBIO_PASSWORD";
+
+    // ─── Consultas ──────────────────────────────────────────────────────────
+
+    public List<UsuarioDTO> getAll() {
+        return usuarioRepository.findAll()
+                .stream().map(this::toDTO).collect(Collectors.toList());
     }
 
-    public List<Usuario> getByRol(Rol rol) {
-        return usuarioRepository.findByRol(rol);
+    public List<UsuarioDTO> getByRol(Rol rol) {
+        return usuarioRepository.findByRol(rol)
+                .stream().map(this::toDTO).collect(Collectors.toList());
     }
 
-    public Usuario getById(Long id) {
+    /** Uso interno: devuelve entidad completa (para AuthService, etc.) */
+    public Usuario getEntidadById(Long id) {
         return usuarioRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado"));
     }
 
-    public Usuario getByEmail(String email) {
+    public Usuario getEntidadByEmail(String email) {
         return usuarioRepository.findByEmail(email)
                 .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado"));
     }
 
-    public Usuario update(Long id, Usuario datos) {
-        Usuario u = getById(id);
+    public UsuarioDTO getById(Long id) {
+        return toDTO(getEntidadById(id));
+    }
+
+    public UsuarioDTO getByEmail(String email) {
+        return toDTO(getEntidadByEmail(email));
+    }
+
+    // ─── Actualizar perfil ──────────────────────────────────────────────────
+
+    @Transactional
+    public UsuarioDTO update(Long id, UsuarioRequestDTO datos) {
+        Usuario u = getEntidadById(id);
         u.setNombre(datos.getNombre());
         u.setCarrera(datos.getCarrera());
         u.setCiclo(datos.getCiclo());
         u.setRuc(datos.getRuc());
         u.setSector(datos.getSector());
-        return usuarioRepository.save(u);
+        return toDTO(usuarioRepository.save(u));
+    }
+
+    // ─── Cambio de password en 2 pasos ─────────────────────────────────────
+
+    @Transactional
+    public void solicitarCodigoCambioPassword(String email) {
+        // Verificar que el usuario existe
+        usuarioRepository.findByEmail(email)
+                .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado"));
+
+        // Invalidar códigos anteriores
+        codigoRepo.invalidarCodigos(email, TIPO_CAMBIO_PASSWORD);
+
+        // Generar código de 6 dígitos
+        String codigo = String.format("%06d", new SecureRandom().nextInt(1_000_000));
+
+        codigoRepo.save(CodigoVerificacion.builder()
+                .email(email)
+                .codigo(codigo)
+                .tipo(TIPO_CAMBIO_PASSWORD)
+                .usado(false)
+                .expiraEn(LocalDateTime.now().plusMinutes(10))
+                .build());
+
+        emailService.enviarCodigoVerificacion(email, codigo);
+        log.info("Código de cambio de password solicitado para: {}", email);
+    }
+
+    @Transactional
+    public void cambiarPassword(String email, String codigo,
+                                String nuevaPassword, String confirmarPassword) {
+        // Validaciones básicas
+        if (!nuevaPassword.equals(confirmarPassword)) {
+            throw new BadRequestException("Las contraseñas no coinciden");
+        }
+
+        // Buscar código vigente
+        CodigoVerificacion cv = codigoRepo
+                .findTopByEmailAndTipoAndUsadoFalseOrderByIdDesc(email, TIPO_CAMBIO_PASSWORD)
+                .orElseThrow(() -> new BadRequestException(
+                        "No hay un código activo. Solicita uno nuevo."));
+
+        if (LocalDateTime.now().isAfter(cv.getExpiraEn())) {
+            throw new BadRequestException("El código ha expirado. Solicita uno nuevo.");
+        }
+
+        if (!cv.getCodigo().equals(codigo)) {
+            throw new BadRequestException("Código incorrecto");
+        }
+
+        // Marcar como usado y guardar nueva password
+        cv.setUsado(true);
+        codigoRepo.save(cv);
+
+        Usuario u = getEntidadByEmail(email);
+        u.setPassword(passwordEncoder.encode(nuevaPassword));
+        usuarioRepository.save(u);
+
+        log.info("Password actualizado exitosamente para: {}", email);
+    }
+
+    // ─── Mapper ─────────────────────────────────────────────────────────────
+
+    public UsuarioDTO toDTO(Usuario u) {
+        return UsuarioDTO.builder()
+                .id(u.getId())
+                .nombre(u.getNombre())
+                .email(u.getEmail())
+                .rol(u.getRol())
+                .carrera(u.getCarrera())
+                .ciclo(u.getCiclo())
+                .ruc(u.getRuc())
+                .sector(u.getSector())
+                .activo(u.getActivo())
+                .creadoEn(u.getCreadoEn())
+                .build();
     }
 }

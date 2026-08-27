@@ -1,4 +1,6 @@
 package com.edutrack.modules.auth.dto;
+import java.time.LocalDateTime;
+
 // DTO de respuesta con accessToken y datos del usuario
 import com.edutrack.modules.usuario.entity.Rol;
 import lombok.AllArgsConstructor;
@@ -24,5 +26,6 @@ public class AuthResponse {
         private String ciclo;
         private String ruc;
         private String sector;
+        private LocalDateTime creadoEn;
     }
 }
