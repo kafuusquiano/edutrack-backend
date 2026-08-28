@@ -1,71 +1,67 @@
+// src/main/java/com/edutrack/modules/auth/service/AuthService.java
 package com.edutrack.modules.auth.service;
 
 import com.edutrack.common.exception.BadRequestException;
-import com.edutrack.modules.auth.dto.AuthResponse;
-import com.edutrack.modules.auth.dto.LoginRequest;
-import com.edutrack.modules.auth.dto.RegisterRequest;
+import com.edutrack.common.service.EmailService;
+import com.edutrack.modules.auth.dto.*;
+import com.edutrack.modules.usuario.entity.CodigoVerificacion;
 import com.edutrack.modules.usuario.entity.Usuario;
+import com.edutrack.modules.usuario.repository.CodigoVerificacionRepository;
 import com.edutrack.modules.usuario.repository.UsuarioRepository;
 import com.edutrack.security.jwt.JwtUtils;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.security.SecureRandom;
+import java.time.LocalDateTime;
 
 @Service
 @RequiredArgsConstructor
 @Slf4j
 public class AuthService {
 
-    private final UsuarioRepository     usuarioRepository;
-    private final PasswordEncoder       passwordEncoder;
-    private final JwtUtils              jwtUtils;
-    private final AuthenticationManager authenticationManager;
+    private final UsuarioRepository            usuarioRepository;
+    private final CodigoVerificacionRepository codigoRepo;
+    private final PasswordEncoder              passwordEncoder;
+    private final JwtUtils                     jwtUtils;
+    private final AuthenticationManager        authenticationManager;
+    private final EmailService                 emailService;
+
+    private static final String TIPO_RECUPERAR = "RECUPERAR_PASSWORD";
+
+    // ─── Login ───────────────────────────────────────────────────────────────
 
     public AuthResponse login(LoginRequest request) {
         log.info("=== LOGIN ATTEMPT: {} ===", request.getEmail());
 
-        // Paso 1: buscar usuario
         Usuario usuario = usuarioRepository.findByEmail(request.getEmail())
-                .orElseThrow(() -> {
-                    log.warn("Usuario no encontrado: {}", request.getEmail());
-                    return new BadRequestException("Credenciales incorrectas");
-                });
+                .orElseThrow(() -> new BadRequestException("Credenciales incorrectas"));
 
-        log.info("Usuario encontrado: {}, activo: {}", usuario.getEmail(), usuario.getActivo());
-
-        // Paso 2: verificar password con BCrypt
         boolean passwordOk = passwordEncoder.matches(request.getPassword(), usuario.getPassword());
-        log.info("Password coincide: {}", passwordOk);
+        if (!passwordOk) throw new BadRequestException("Credenciales incorrectas");
 
-        if (!passwordOk) {
-            log.warn("Password incorrecto para: {}", request.getEmail());
-            throw new BadRequestException("Credenciales incorrectas");
-        }
-
-        // Paso 3: autenticar con Spring Security
         try {
             authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(
-                    request.getEmail(),
-                    request.getPassword()
-                )
-            );
-            log.info("AuthenticationManager: OK");
+                    request.getEmail(), request.getPassword()));
         } catch (Exception e) {
-            log.error("Error AuthenticationManager: {} - {}", e.getClass().getSimpleName(), e.getMessage());
             throw new BadRequestException("Credenciales incorrectas");
         }
 
-        // Paso 4: generar token
         String token = jwtUtils.generateToken(usuario.getEmail());
-        log.info("Login exitoso, token generado para: {}", usuario.getEmail());
-
+        log.info("Login exitoso: {}", usuario.getEmail());
         return buildResponse(token, usuario);
     }
 
+    // ─── Register ────────────────────────────────────────────────────────────
+
+    @Transactional
     public AuthResponse register(RegisterRequest request) {
         if (usuarioRepository.existsByEmail(request.getEmail())) {
             throw new BadRequestException("El correo ya está registrado");
@@ -82,9 +78,16 @@ public class AuthService {
                 .activo(true)
                 .build();
         usuarioRepository.save(usuario);
+
+        // Email de bienvenida (async para no bloquear el registro)
+        enviarBienvenidaAsync(usuario.getEmail(), usuario.getNombre(),
+                              usuario.getRol().name());
+
         String token = jwtUtils.generateToken(usuario.getEmail());
         return buildResponse(token, usuario);
     }
+
+    // ─── Me ──────────────────────────────────────────────────────────────────
 
     public AuthResponse.UserInfo getMe(String email) {
         Usuario u = usuarioRepository.findByEmail(email)
@@ -92,11 +95,89 @@ public class AuthService {
         return toUserInfo(u);
     }
 
+    // ─── Recuperar contraseña — Paso 1: solicitar código ────────────────────
+
+    @Transactional
+    public void solicitarRecuperacion(String email) {
+        usuarioRepository.findByEmail(email)
+                .orElseThrow(() -> new BadRequestException(
+                        "No existe una cuenta con ese correo"));
+
+        codigoRepo.invalidarCodigos(email, TIPO_RECUPERAR);
+
+        String codigo = String.format("%06d",
+                new SecureRandom().nextInt(1_000_000));
+
+        codigoRepo.save(CodigoVerificacion.builder()
+                .email(email)
+                .codigo(codigo)
+                .tipo(TIPO_RECUPERAR)
+                .usado(false)
+                .expiraEn(LocalDateTime.now().plusMinutes(10))
+                .build());
+
+        enviarCodigoRecuperacionAsync(email, codigo);
+        log.info("Código de recuperación enviado a: {}", email);
+    }
+
+    // ─── Recuperar contraseña — Paso 2: confirmar código + nueva password ───
+
+    @Transactional
+    public void confirmarRecuperacion(ConfirmarRecuperacionRequest req) {
+        if (!req.getNuevaPassword().equals(req.getConfirmarPassword())) {
+            throw new BadRequestException("Las contraseñas no coinciden");
+        }
+
+        CodigoVerificacion cv = codigoRepo
+                .findTopByEmailAndTipoAndUsadoFalseOrderByIdDesc(
+                        req.getEmail(), TIPO_RECUPERAR)
+                .orElseThrow(() -> new BadRequestException(
+                        "No hay un código activo. Solicita uno nuevo."));
+
+        if (LocalDateTime.now().isAfter(cv.getExpiraEn())) {
+            throw new BadRequestException("El código ha expirado. Solicita uno nuevo.");
+        }
+
+        if (!cv.getCodigo().equals(req.getCodigo())) {
+            throw new BadRequestException("Código incorrecto");
+        }
+
+        cv.setUsado(true);
+        codigoRepo.save(cv);
+
+        Usuario u = usuarioRepository.findByEmail(req.getEmail())
+                .orElseThrow(() -> new BadRequestException("Usuario no encontrado"));
+        u.setPassword(passwordEncoder.encode(req.getNuevaPassword()));
+        usuarioRepository.save(u);
+
+        enviarPasswordCambiadoAsync(u.getEmail(), u.getNombre());
+        log.info("Password recuperado exitosamente para: {}", req.getEmail());
+    }
+
+    // ─── Async helpers ───────────────────────────────────────────────────────
+
+    @Async
+    protected void enviarBienvenidaAsync(String email, String nombre, String rol) {
+        try { emailService.enviarBienvenida(email, nombre, rol); }
+        catch (Exception e) { log.warn("No se pudo enviar bienvenida a {}: {}", email, e.getMessage()); }
+    }
+
+    @Async
+    protected void enviarCodigoRecuperacionAsync(String email, String codigo) {
+        try { emailService.enviarCodigoRecuperacion(email, codigo); }
+        catch (Exception e) { log.warn("No se pudo enviar código recuperación a {}: {}", email, e.getMessage()); }
+    }
+
+    @Async
+    protected void enviarPasswordCambiadoAsync(String email, String nombre) {
+        try { emailService.enviarPasswordCambiado(email, nombre); }
+        catch (Exception e) { log.warn("No se pudo enviar confirmación a {}: {}", email, e.getMessage()); }
+    }
+
+    // ─── Mappers ─────────────────────────────────────────────────────────────
+
     private AuthResponse buildResponse(String token, Usuario u) {
-        return AuthResponse.builder()
-                .token(token)
-                .user(toUserInfo(u))
-                .build();
+        return AuthResponse.builder().token(token).user(toUserInfo(u)).build();
     }
 
     private AuthResponse.UserInfo toUserInfo(Usuario u) {

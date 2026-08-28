@@ -12,6 +12,7 @@ import com.edutrack.modules.usuario.repository.CodigoVerificacionRepository;
 import com.edutrack.modules.usuario.repository.UsuarioRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -133,7 +134,20 @@ public class UsuarioService {
         u.setPassword(passwordEncoder.encode(nuevaPassword));
         usuarioRepository.save(u);
 
+        enviarPasswordCambiadoAsync(u.getEmail(), u.getNombre());
+
         log.info("Password actualizado exitosamente para: {}", email);
+    }
+
+    // ─── Notificaciones async ────────────────────────────────────────────────
+
+    @Async
+    public void enviarPasswordCambiadoAsync(String email, String nombre) {
+        try {
+            emailService.enviarPasswordCambiado(email, nombre);
+        } catch (Exception e) {
+            log.warn("No se pudo enviar confirmación a {}: {}", email, e.getMessage());
+        }
     }
 
     // ─── Mapper ─────────────────────────────────────────────────────────────
