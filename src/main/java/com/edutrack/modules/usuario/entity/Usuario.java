@@ -40,6 +40,7 @@ public class Usuario implements UserDetails {
     private String ciclo;     // ESTUDIANTE
     private String ruc;       // EMPRESA
     private String sector;    // EMPRESA
+    private String fotoPerfil;  // EMPRESA, ESTUDIANTE, COORDINADOR
 
     @Column(nullable = false)
     private Boolean activo = true;

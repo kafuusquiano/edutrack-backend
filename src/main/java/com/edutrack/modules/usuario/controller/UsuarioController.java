@@ -8,10 +8,12 @@ import com.edutrack.modules.usuario.entity.Rol;
 import com.edutrack.modules.usuario.service.UsuarioService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
@@ -49,6 +51,24 @@ public class UsuarioController {
             @Valid @RequestBody UsuarioRequestDTO datos) {
         return ResponseEntity.ok(
                 ApiResponse.ok("Perfil actualizado", usuarioService.update(id, datos)));
+    }
+
+    // ─── Foto de perfil ──────────────────────────────────────────────────────
+
+    @PostMapping(value = "/{id}/foto",
+                 consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<ApiResponse<UsuarioDTO>> subirFoto(
+            @PathVariable Long id,
+            @RequestParam("file") MultipartFile file) {
+        return ResponseEntity.ok(
+                ApiResponse.ok("Foto actualizada", usuarioService.actualizarFoto(id, file)));
+    }
+
+    @DeleteMapping("/{id}/foto")
+    public ResponseEntity<ApiResponse<UsuarioDTO>> eliminarFoto(
+            @PathVariable Long id) {
+        return ResponseEntity.ok(
+                ApiResponse.ok("Foto eliminada", usuarioService.eliminarFoto(id)));
     }
 
     // ─── Cambio de password en 2 pasos ──────────────────────────────────────

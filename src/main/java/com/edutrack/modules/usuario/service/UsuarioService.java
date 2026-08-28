@@ -22,6 +22,9 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.stream.Collectors;
 
+import com.edutrack.common.service.CloudinaryService;
+import org.springframework.web.multipart.MultipartFile;
+
 @Service
 @RequiredArgsConstructor
 @Slf4j
@@ -31,6 +34,7 @@ public class UsuarioService {
     private final CodigoVerificacionRepository codigoRepo;
     private final EmailService                 emailService;
     private final PasswordEncoder              passwordEncoder;
+    private final CloudinaryService cloudinaryService;
 
     private static final String TIPO_CAMBIO_PASSWORD = "CAMBIO_PASSWORD";
 
@@ -150,6 +154,33 @@ public class UsuarioService {
         }
     }
 
+    // ─── Foto de perfil ─────────────────────────────────────────────────────
+
+        @Transactional
+        public UsuarioDTO actualizarFoto(Long id, MultipartFile file) {
+            Usuario u = getEntidadById(id);
+
+            // Si ya tiene foto, eliminar la anterior
+            if (u.getFotoPerfil() != null) {
+                cloudinaryService.eliminarFoto(id);
+            }
+
+            String url = cloudinaryService.subirFotoPerfil(file, id);
+            u.setFotoPerfil(url);
+            return toDTO(usuarioRepository.save(u));
+        }
+
+        @Transactional
+        public UsuarioDTO eliminarFoto(Long id) {
+            Usuario u = getEntidadById(id);
+            if (u.getFotoPerfil() != null) {
+                cloudinaryService.eliminarFoto(id);
+                u.setFotoPerfil(null);
+                usuarioRepository.save(u);
+            }
+            return toDTO(u);
+        }
+
     // ─── Mapper ─────────────────────────────────────────────────────────────
 
     public UsuarioDTO toDTO(Usuario u) {
@@ -162,8 +193,11 @@ public class UsuarioService {
                 .ciclo(u.getCiclo())
                 .ruc(u.getRuc())
                 .sector(u.getSector())
+                .fotoPerfil(u.getFotoPerfil()) 
                 .activo(u.getActivo())
                 .creadoEn(u.getCreadoEn())
                 .build();
     }
+
+    
 }

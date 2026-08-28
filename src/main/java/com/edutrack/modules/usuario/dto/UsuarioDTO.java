@@ -21,6 +21,8 @@ public class UsuarioDTO {
     private String        ciclo;
     private String        ruc;
     private String        sector;
+    private String        fotoPerfil; 
     private Boolean       activo;
     private LocalDateTime creadoEn;
+    
 }
