@@ -182,9 +182,16 @@ public class AuthService {
 
     private AuthResponse.UserInfo toUserInfo(Usuario u) {
         return AuthResponse.UserInfo.builder()
-                .id(u.getId()).nombre(u.getNombre()).email(u.getEmail())
-                .rol(u.getRol()).carrera(u.getCarrera()).ciclo(u.getCiclo())
-                .ruc(u.getRuc()).sector(u.getSector())
+                .id(u.getId())
+                .nombre(u.getNombre())
+                .email(u.getEmail())
+                .rol(u.getRol())
+                .carrera(u.getCarrera())
+                .ciclo(u.getCiclo())
+                .ruc(u.getRuc())
+                .sector(u.getSector())
+                .fotoPerfil(u.getFotoPerfil())     
+                .creadoEn(u.getCreadoEn())         
                 .build();
     }
 }

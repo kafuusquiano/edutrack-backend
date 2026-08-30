@@ -39,15 +39,13 @@ public class CloudinaryService {
             Map<?, ?> result = cloudinary.uploader().upload(
                 file.getBytes(),
                 ObjectUtils.asMap(
-                    "public_id",    "edutrack/perfiles/usuario_" + usuarioId,
-                    "overwrite",    true,
-                    "resource_type","image",
-                    "transformation", ObjectUtils.asMap(
-                        "width",  300,
-                        "height", 300,
-                        "crop",   "fill",
-                        "gravity","face"
-                    )
+                    "public_id",     "edutrack/perfiles/usuario_" + usuarioId,
+                    "overwrite",     true,
+                    "resource_type", "image",
+                    "width",         300,
+                    "height",        300,
+                    "crop",          "fill",
+                    "gravity",       "face"
                 )
             );
             String url = (String) result.get("secure_url");
