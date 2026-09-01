@@ -56,4 +56,10 @@ public class ConvenioController {
         convenioService.delete(id);
         return ResponseEntity.ok(ApiResponse.ok("Convenio eliminado", null));
     }
+
+    @PatchMapping("/{id}/toggle")
+    public ResponseEntity<ApiResponse<Convenio>> toggle(@PathVariable Long id) {
+        return ResponseEntity.ok(ApiResponse.ok(
+                "Estado actualizado", convenioService.toggleActivo(id)));
+    }
 }

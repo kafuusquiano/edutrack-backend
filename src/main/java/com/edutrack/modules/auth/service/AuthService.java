@@ -21,6 +21,11 @@ import org.springframework.transaction.annotation.Transactional;
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
 
+
+import com.edutrack.modules.empresa.entity.Empresa;
+import com.edutrack.modules.empresa.repository.EmpresaRepository;
+import com.edutrack.modules.usuario.entity.Rol;
+
 @Service
 @RequiredArgsConstructor
 @Slf4j
@@ -32,6 +37,7 @@ public class AuthService {
     private final JwtUtils                     jwtUtils;
     private final AuthenticationManager        authenticationManager;
     private final EmailService                 emailService;
+    private final EmpresaRepository empresaRepository;
 
     private static final String TIPO_RECUPERAR = "RECUPERAR_PASSWORD";
 
@@ -62,30 +68,43 @@ public class AuthService {
     // ─── Register ────────────────────────────────────────────────────────────
 
     @Transactional
-    public AuthResponse register(RegisterRequest request) {
-        if (usuarioRepository.existsByEmail(request.getEmail())) {
-            throw new BadRequestException("El correo ya está registrado");
-        }
-        Usuario usuario = Usuario.builder()
+public AuthResponse register(RegisterRequest request) {
+    if (usuarioRepository.existsByEmail(request.getEmail())) {
+        throw new BadRequestException("El correo ya está registrado");
+    }
+
+    Usuario usuario = Usuario.builder()
+            .nombre(request.getNombre())
+            .email(request.getEmail())
+            .password(passwordEncoder.encode(request.getPassword()))
+            .rol(request.getRol())
+            .carrera(request.getCarrera())
+            .ciclo(request.getCiclo())
+            .ruc(request.getRuc())
+            .sector(request.getSector())
+            .activo(true)
+            .build();
+    usuarioRepository.save(usuario);
+
+    // Si el rol es EMPRESA, crear registro en tabla empresas automáticamente
+    if (request.getRol() == Rol.EMPRESA) {
+        Empresa empresa = Empresa.builder()
                 .nombre(request.getNombre())
-                .email(request.getEmail())
-                .password(passwordEncoder.encode(request.getPassword()))
-                .rol(request.getRol())
-                .carrera(request.getCarrera())
-                .ciclo(request.getCiclo())
                 .ruc(request.getRuc())
                 .sector(request.getSector())
-                .activo(true)
+                .usuario(usuario)
+                .activa(true)
                 .build();
-        usuarioRepository.save(usuario);
-
-        // Email de bienvenida (async para no bloquear el registro)
-        enviarBienvenidaAsync(usuario.getEmail(), usuario.getNombre(),
-                              usuario.getRol().name());
-
-        String token = jwtUtils.generateToken(usuario.getEmail());
-        return buildResponse(token, usuario);
+        empresaRepository.save(empresa);
+        log.info("Empresa creada automáticamente para usuario: {}", usuario.getEmail());
     }
+
+    enviarBienvenidaAsync(usuario.getEmail(), usuario.getNombre(),
+                          usuario.getRol().name());
+
+    String token = jwtUtils.generateToken(usuario.getEmail());
+    return buildResponse(token, usuario);
+}
 
     // ─── Me ──────────────────────────────────────────────────────────────────
 

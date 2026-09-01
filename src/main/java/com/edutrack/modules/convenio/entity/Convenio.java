@@ -43,4 +43,7 @@ public class Convenio {
     protected void onCreate() {
         creadoEn = LocalDateTime.now();
     }
+
+    @Column(nullable = false)
+    private Boolean activo = true;
 }

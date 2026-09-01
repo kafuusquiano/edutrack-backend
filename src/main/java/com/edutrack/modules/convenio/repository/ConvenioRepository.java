@@ -10,6 +10,7 @@ import java.util.List;
 public interface ConvenioRepository extends JpaRepository<Convenio, Long> {
     List<Convenio> findByEmpresaId(Long empresaId);
     List<Convenio> findByEstado(EstadoConvenio estado);
+    List<Convenio> findByActivoTrue();
 
     @Query("SELECT c FROM Convenio c WHERE c.fechaFin BETWEEN :hoy AND :limite")
     List<Convenio> findConveniosPorVencer(LocalDate hoy, LocalDate limite);

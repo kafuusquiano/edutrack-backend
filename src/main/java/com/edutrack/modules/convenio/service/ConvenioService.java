@@ -21,7 +21,7 @@ public class ConvenioService {
     private final EmpresaRepository  empresaRepository;
 
     public List<Convenio> getAll() {
-        return convenioRepository.findAll();
+    return convenioRepository.findAll(); 
     }
 
     public Convenio getById(Long id) {
@@ -63,9 +63,15 @@ public class ConvenioService {
     }
 
     public void delete(Long id) {
-        if (!convenioRepository.existsById(id)) {
-            throw new ResourceNotFoundException("Convenio no encontrado");
-        }
-        convenioRepository.deleteById(id);
-    }
+    if (!convenioRepository.existsById(id))
+        throw new ResourceNotFoundException("Convenio no encontrado");
+    convenioRepository.deleteById(id);
+}
+
+    public Convenio toggleActivo(Long id) {
+    Convenio convenio = convenioRepository.findById(id)
+            .orElseThrow(() -> new ResourceNotFoundException("Convenio no encontrado"));
+    convenio.setActivo(!convenio.getActivo());
+    return convenioRepository.save(convenio);
+}
 }
