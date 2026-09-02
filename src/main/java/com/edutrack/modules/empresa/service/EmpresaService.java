@@ -37,15 +37,15 @@ public class EmpresaService {
     }
 
     public Empresa update(Long id, Empresa datos) {
-        Empresa empresa = getById(id);
-        empresa.setNombre(datos.getNombre());
-        empresa.setSector(datos.getSector());
-        empresa.setDireccion(datos.getDireccion());
-        empresa.setTelefono(datos.getTelefono());
-        empresa.setContactoNombre(datos.getContactoNombre());
-        empresa.setContactoEmail(datos.getContactoEmail());
-        return empresaRepository.save(empresa);
-    }
+    Empresa empresa = getById(id);
+    if (datos.getNombre()         != null) empresa.setNombre(datos.getNombre());
+    if (datos.getSector()         != null) empresa.setSector(datos.getSector());
+    if (datos.getDireccion()      != null) empresa.setDireccion(datos.getDireccion());
+    if (datos.getTelefono()       != null) empresa.setTelefono(datos.getTelefono());
+    if (datos.getContactoNombre() != null) empresa.setContactoNombre(datos.getContactoNombre());
+    if (datos.getContactoEmail()  != null) empresa.setContactoEmail(datos.getContactoEmail());
+    return empresaRepository.save(empresa);
+}
 
     public void delete(Long id) {
         Empresa empresa = getById(id);

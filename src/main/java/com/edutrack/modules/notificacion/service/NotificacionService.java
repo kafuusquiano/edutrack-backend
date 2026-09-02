@@ -1,13 +1,16 @@
-// src/main/java/com/edutrack/modules/notificacion/service/NotificacionService.java
 package com.edutrack.modules.notificacion.service;
 
+import com.edutrack.modules.notificacion.entity.Notificacion;
+import com.edutrack.modules.notificacion.repository.NotificacionRepository;
 import com.edutrack.modules.solicitud.entity.Solicitud;
+import com.edutrack.modules.usuario.repository.UsuarioRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
@@ -18,17 +21,18 @@ import java.io.UnsupportedEncodingException;
 @Slf4j
 public class NotificacionService {
 
-    private final JavaMailSender mailSender;
+    private final JavaMailSender         mailSender;
+    private final NotificacionRepository notificacionRepository;
+    private final UsuarioRepository      usuarioRepository;
 
     @Async
     public void notificarCambioEstado(Solicitud solicitud) {
         try {
-            String email      = solicitud.getEstudiante().getEmail();
-            String nombre     = solicitud.getEstudiante().getNombre();
-            String estado     = solicitud.getEstado().name();
-            String empresa    = solicitud.getEmpresa().getNombre();
+            String email       = solicitud.getEstudiante().getEmail();
+            String nombre      = solicitud.getEstudiante().getNombre();
+            String estado      = solicitud.getEstado().name();
+            String empresa     = solicitud.getEmpresa().getNombre();
             String descripcion = buildDescripcionEstado(nombre, estado, empresa);
-
             enviarHtml(email,
                 "EduTrack — Tu solicitud fue actualizada",
                 buildNotificacionHtml("Actualización de solicitud", descripcion));
@@ -66,6 +70,20 @@ public class NotificacionService {
         } catch (Exception e) {
             log.warn("No se pudo enviar alerta de vencimiento: {}", e.getMessage());
         }
+    }
+
+    @Transactional
+    public void guardar(Long usuarioId, String titulo, String mensaje, String tipo) {
+        usuarioRepository.findById(usuarioId).ifPresent(usuario -> {
+            Notificacion n = Notificacion.builder()
+                    .usuario(usuario)
+                    .titulo(titulo)
+                    .mensaje(mensaje)
+                    .tipo(tipo)
+                    .leida(false)
+                    .build();
+            notificacionRepository.save(n);
+        });
     }
 
     // ─── Internos ────────────────────────────────────────────────────────────
