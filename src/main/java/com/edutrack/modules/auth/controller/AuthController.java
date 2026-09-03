@@ -11,6 +11,8 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.Map;
+
 @RestController
 @RequestMapping("/api/auth")
 @RequiredArgsConstructor
@@ -40,8 +42,6 @@ public class AuthController {
                 ApiResponse.ok(authService.getMe(userDetails.getUsername())));
     }
 
-    // ─── Recuperar contraseña (rutas públicas) ───────────────────────────────
-
     @PostMapping("/solicitar-recuperacion")
     public ResponseEntity<ApiResponse<Void>> solicitarRecuperacion(
             @Valid @RequestBody RecuperarPasswordRequest req) {
@@ -56,5 +56,14 @@ public class AuthController {
         authService.confirmarRecuperacion(req);
         return ResponseEntity.ok(
                 ApiResponse.ok("Contraseña restablecida correctamente", null));
+    }
+
+    // ── Google OAuth ──────────────────────────────────────────────────────────
+
+    @PostMapping("/google")
+    public ResponseEntity<ApiResponse<AuthResponse>> googleLogin(
+            @RequestBody Map<String, String> body) {
+        return ResponseEntity.ok(
+                ApiResponse.ok(authService.loginConGoogle(body.get("token"))));
     }
 }
