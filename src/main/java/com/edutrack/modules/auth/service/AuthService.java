@@ -1,4 +1,3 @@
-// src/main/java/com/edutrack/modules/auth/service/AuthService.java
 package com.edutrack.modules.auth.service;
 
 import com.edutrack.common.exception.BadRequestException;
@@ -47,7 +46,9 @@ public class AuthService {
     @Value("${google.client-id}")
     private String googleClientId;
 
-    private static final String TIPO_RECUPERAR = "RECUPERAR_PASSWORD";
+    private static final String TIPO_RECUPERAR       = "RECUPERAR_PASSWORD";
+    private static final String TIPO_VERIFICAR_EMAIL = "VERIFICAR_EMAIL";
+    private static final String TIPO_2FA             = "DOS_FACTORES";
 
     // ─── Login ───────────────────────────────────────────────────────────────
 
@@ -60,6 +61,13 @@ public class AuthService {
         boolean passwordOk = passwordEncoder.matches(request.getPassword(), usuario.getPassword());
         if (!passwordOk) throw new BadRequestException("Credenciales incorrectas");
 
+        // Verificar que el email esté confirmado
+        if (!usuario.getEmailVerificado()) {
+            // Reenviar código de verificación
+            enviarCodigoVerificacionEmail(usuario.getEmail());
+            throw new BadRequestException("EMAIL_NO_VERIFICADO");
+        }
+
         try {
             authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(
@@ -68,15 +76,52 @@ public class AuthService {
             throw new BadRequestException("Credenciales incorrectas");
         }
 
+        // Si tiene 2FA activo → enviar código y responder con señal
+        if (Boolean.TRUE.equals(usuario.getDosFactores())) {
+            enviarCodigo2FA(usuario.getEmail());
+            // Retornar respuesta especial indicando que falta el 2FA
+            return AuthResponse.builder()
+                    .requiere2FA(true)
+                    .emailPendiente2FA(usuario.getEmail())
+                    .build();
+        }
+
         String token = jwtUtils.generateToken(usuario.getEmail());
         log.info("Login exitoso: {}", usuario.getEmail());
+        return buildResponse(token, usuario);
+    }
+
+    // ─── Verificar código 2FA ─────────────────────────────────────────────────
+
+    @Transactional
+    public AuthResponse verificar2FA(String email, String codigo) {
+        CodigoVerificacion cv = codigoRepo
+                .findTopByEmailAndTipoAndUsadoFalseOrderByIdDesc(email, TIPO_2FA)
+                .orElseThrow(() -> new BadRequestException(
+                        "Código inválido o expirado. Inicia sesión nuevamente."));
+
+        if (LocalDateTime.now().isAfter(cv.getExpiraEn())) {
+            throw new BadRequestException("El código ha expirado. Inicia sesión nuevamente.");
+        }
+        if (!cv.getCodigo().equals(codigo)) {
+            throw new BadRequestException("Código incorrecto");
+        }
+
+        cv.setUsado(true);
+        codigoRepo.save(cv);
+
+        Usuario usuario = usuarioRepository.findByEmail(email)
+                .orElseThrow(() -> new BadRequestException("Usuario no encontrado"));
+
+        String token = jwtUtils.generateToken(usuario.getEmail());
+        log.info("2FA verificado exitosamente: {}", email);
         return buildResponse(token, usuario);
     }
 
     // ─── Register ────────────────────────────────────────────────────────────
 
     @Transactional
-    public AuthResponse register(RegisterRequest request) {
+    public void register(RegisterRequest request) {
         if (usuarioRepository.existsByEmail(request.getEmail())) {
             throw new BadRequestException("El correo ya está registrado");
         }
@@ -91,6 +136,9 @@ public class AuthService {
                 .ruc(request.getRuc())
                 .sector(request.getSector())
                 .activo(true)
+                .emailVerificado(false)
+                .dosFactores(false)
+                .proveedor("LOCAL")
                 .build();
         usuarioRepository.save(usuario);
 
@@ -103,21 +151,61 @@ public class AuthService {
                     .activa(true)
                     .build();
             empresaRepository.save(empresa);
-            log.info("Empresa creada automáticamente para: {}", usuario.getEmail());
         }
+
+        // Enviar código de verificación de email
+        enviarCodigoVerificacionEmail(usuario.getEmail());
+        log.info("Usuario registrado, pendiente verificación: {}", usuario.getEmail());
+    }
+
+    // ─── Verificar email post-registro ────────────────────────────────────────
+
+    @Transactional
+    public AuthResponse verificarEmail(String email, String codigo) {
+        CodigoVerificacion cv = codigoRepo
+                .findTopByEmailAndTipoAndUsadoFalseOrderByIdDesc(email, TIPO_VERIFICAR_EMAIL)
+                .orElseThrow(() -> new BadRequestException(
+                        "Código inválido. Solicita uno nuevo."));
+
+        if (LocalDateTime.now().isAfter(cv.getExpiraEn())) {
+            throw new BadRequestException("El código ha expirado. Solicita uno nuevo.");
+        }
+        if (!cv.getCodigo().equals(codigo)) {
+            throw new BadRequestException("Código incorrecto");
+        }
+
+        cv.setUsado(true);
+        codigoRepo.save(cv);
+
+        Usuario usuario = usuarioRepository.findByEmail(email)
+                .orElseThrow(() -> new BadRequestException("Usuario no encontrado"));
+        usuario.setEmailVerificado(true);
+        usuarioRepository.save(usuario);
 
         enviarBienvenidaAsync(usuario.getEmail(), usuario.getNombre(),
                               usuario.getRol().name());
 
         String token = jwtUtils.generateToken(usuario.getEmail());
+        log.info("Email verificado: {}", email);
         return buildResponse(token, usuario);
+    }
+
+    // ─── Reenviar código de verificación de email ─────────────────────────────
+
+    @Transactional
+    public void reenviarVerificacionEmail(String email) {
+        Usuario usuario = usuarioRepository.findByEmail(email)
+                .orElseThrow(() -> new BadRequestException("No existe esa cuenta"));
+        if (usuario.getEmailVerificado()) {
+            throw new BadRequestException("El email ya está verificado");
+        }
+        enviarCodigoVerificacionEmail(email);
     }
 
     // ─── Google OAuth ─────────────────────────────────────────────────────────
 
     @Transactional
     public AuthResponse loginConGoogle(String idToken) {
-        // 1. Verificar el token con Google
         GoogleIdTokenVerifier verifier = new GoogleIdTokenVerifier.Builder(
                 new NetHttpTransport(), new GsonFactory())
                 .setAudience(List.of(googleClientId))
@@ -127,51 +215,87 @@ public class AuthService {
         try {
             googleToken = verifier.verify(idToken);
         } catch (Exception e) {
-            log.error("Error verificando token de Google: {}", e.getMessage());
             throw new BadRequestException("Token de Google inválido");
         }
+        if (googleToken == null) throw new BadRequestException("Token de Google inválido o expirado");
 
-        if (googleToken == null) {
-            throw new BadRequestException("Token de Google inválido o expirado");
-        }
-
-        // 2. Extraer datos del payload
         GoogleIdToken.Payload payload = googleToken.getPayload();
-        String email    = payload.getEmail();
-        String nombre   = (String) payload.get("name");
+        String email      = payload.getEmail();
+        String nombre     = (String) payload.get("name");
         String fotoPerfil = (String) payload.get("picture");
 
-        log.info("Google login attempt: {}", email);
+        log.info("Google login: {}", email);
 
-        // 3. Buscar usuario existente o crear uno nuevo
+        // Verificar si ya existe
+        boolean esNuevo = !usuarioRepository.existsByEmail(email);
+
         Usuario usuario = usuarioRepository.findByEmail(email)
                 .orElseGet(() -> {
-                    // Usuario nuevo → rol ESTUDIANTE por defecto
+                    // Usuario nuevo via Google — SIN rol definido aún
                     Usuario nuevo = Usuario.builder()
                             .nombre(nombre != null ? nombre : email)
                             .email(email)
-                            // Contraseña aleatoria (no podrá usarla directamente)
                             .password(passwordEncoder.encode(UUID.randomUUID().toString()))
-                            .rol(Rol.ESTUDIANTE)
+                            .rol(null)               // sin rol hasta que complete perfil
                             .fotoPerfil(fotoPerfil)
                             .activo(true)
+                            .emailVerificado(true)   // Google ya verificó el email
+                            .dosFactores(false)
+                            .proveedor("GOOGLE")
                             .build();
-                    usuarioRepository.save(nuevo);
-                    log.info("Nuevo usuario creado via Google: {}", email);
-                    enviarBienvenidaAsync(nuevo.getEmail(), nuevo.getNombre(),
-                                         nuevo.getRol().name());
-                    return nuevo;
+                    return usuarioRepository.save(nuevo);
                 });
 
-        // 4. Actualizar foto si cambió
+        // Actualizar foto si cambió
         if (fotoPerfil != null && !fotoPerfil.equals(usuario.getFotoPerfil())) {
             usuario.setFotoPerfil(fotoPerfil);
             usuarioRepository.save(usuario);
         }
 
-        // 5. Generar JWT normal y responder
         String token = jwtUtils.generateToken(usuario.getEmail());
-        log.info("Google login exitoso: {}", email);
+
+        AuthResponse response = buildResponse(token, usuario);
+        // Indicar al frontend si debe completar el perfil
+        response.setPerfilIncompleto(usuario.getRol() == null);
+        response.setEsNuevo(esNuevo);
+
+        log.info("Google login exitoso: {} (nuevo={})", email, esNuevo);
+        return response;
+    }
+
+    // ─── Completar perfil Google (elegir rol + campos) ────────────────────────
+
+    @Transactional
+    public AuthResponse completarPerfilGoogle(Long usuarioId, CompletarPerfilRequest request) {
+        Usuario usuario = usuarioRepository.findById(usuarioId)
+                .orElseThrow(() -> new BadRequestException("Usuario no encontrado"));
+
+        if (usuario.getRol() != null) {
+            throw new BadRequestException("El perfil ya fue completado");
+        }
+
+        usuario.setRol(request.getRol());
+        usuario.setCarrera(request.getCarrera());
+        usuario.setCiclo(request.getCiclo());
+        usuario.setRuc(request.getRuc());
+        usuario.setSector(request.getSector());
+        usuarioRepository.save(usuario);
+
+        if (request.getRol() == Rol.EMPRESA) {
+            Empresa empresa = Empresa.builder()
+                    .nombre(usuario.getNombre())
+                    .ruc(request.getRuc())
+                    .sector(request.getSector())
+                    .usuario(usuario)
+                    .activa(true)
+                    .build();
+            empresaRepository.save(empresa);
+        }
+
+        enviarBienvenidaAsync(usuario.getEmail(), usuario.getNombre(),
+                              usuario.getRol().name());
+
+        String token = jwtUtils.generateToken(usuario.getEmail());
         return buildResponse(token, usuario);
     }
 
@@ -183,7 +307,7 @@ public class AuthService {
         return toUserInfo(u);
     }
 
-    // ─── Recuperar contraseña — Paso 1 ───────────────────────────────────────
+    // ─── Recuperar contraseña ─────────────────────────────────────────────────
 
     @Transactional
     public void solicitarRecuperacion(String email) {
@@ -192,43 +316,28 @@ public class AuthService {
                         "No existe una cuenta con ese correo"));
 
         codigoRepo.invalidarCodigos(email, TIPO_RECUPERAR);
-
-        String codigo = String.format("%06d",
-                new SecureRandom().nextInt(1_000_000));
-
+        String codigo = generarCodigo();
         codigoRepo.save(CodigoVerificacion.builder()
-                .email(email)
-                .codigo(codigo)
-                .tipo(TIPO_RECUPERAR)
-                .usado(false)
-                .expiraEn(LocalDateTime.now().plusMinutes(10))
-                .build());
+                .email(email).codigo(codigo).tipo(TIPO_RECUPERAR)
+                .usado(false).expiraEn(LocalDateTime.now().plusMinutes(10)).build());
 
         enviarCodigoRecuperacionAsync(email, codigo);
-        log.info("Código de recuperación enviado a: {}", email);
+        log.info("Código recuperación enviado a: {}", email);
     }
-
-    // ─── Recuperar contraseña — Paso 2 ───────────────────────────────────────
 
     @Transactional
     public void confirmarRecuperacion(ConfirmarRecuperacionRequest req) {
         if (!req.getNuevaPassword().equals(req.getConfirmarPassword())) {
             throw new BadRequestException("Las contraseñas no coinciden");
         }
-
         CodigoVerificacion cv = codigoRepo
-                .findTopByEmailAndTipoAndUsadoFalseOrderByIdDesc(
-                        req.getEmail(), TIPO_RECUPERAR)
-                .orElseThrow(() -> new BadRequestException(
-                        "No hay un código activo. Solicita uno nuevo."));
+                .findTopByEmailAndTipoAndUsadoFalseOrderByIdDesc(req.getEmail(), TIPO_RECUPERAR)
+                .orElseThrow(() -> new BadRequestException("No hay código activo."));
 
-        if (LocalDateTime.now().isAfter(cv.getExpiraEn())) {
-            throw new BadRequestException("El código ha expirado. Solicita uno nuevo.");
-        }
-
-        if (!cv.getCodigo().equals(req.getCodigo())) {
+        if (LocalDateTime.now().isAfter(cv.getExpiraEn()))
+            throw new BadRequestException("El código ha expirado.");
+        if (!cv.getCodigo().equals(req.getCodigo()))
             throw new BadRequestException("Código incorrecto");
-        }
 
         cv.setUsado(true);
         codigoRepo.save(cv);
@@ -239,27 +348,62 @@ public class AuthService {
         usuarioRepository.save(u);
 
         enviarPasswordCambiadoAsync(u.getEmail(), u.getNombre());
-        log.info("Password recuperado exitosamente para: {}", req.getEmail());
     }
 
-    // ─── Async helpers ────────────────────────────────────────────────────────
+    // ─── Helpers privados ─────────────────────────────────────────────────────
+
+    private void enviarCodigoVerificacionEmail(String email) {
+        codigoRepo.invalidarCodigos(email, TIPO_VERIFICAR_EMAIL);
+        String codigo = generarCodigo();
+        codigoRepo.save(CodigoVerificacion.builder()
+                .email(email).codigo(codigo).tipo(TIPO_VERIFICAR_EMAIL)
+                .usado(false).expiraEn(LocalDateTime.now().plusMinutes(15)).build());
+        enviarVerificacionEmailAsync(email, codigo);
+    }
+
+    private void enviarCodigo2FA(String email) {
+        codigoRepo.invalidarCodigos(email, TIPO_2FA);
+        String codigo = generarCodigo();
+        codigoRepo.save(CodigoVerificacion.builder()
+                .email(email).codigo(codigo).tipo(TIPO_2FA)
+                .usado(false).expiraEn(LocalDateTime.now().plusMinutes(10)).build());
+        enviar2FAAsync(email, codigo);
+    }
+
+    private String generarCodigo() {
+        return String.format("%06d", new SecureRandom().nextInt(1_000_000));
+    }
+
+    // ─── Async ────────────────────────────────────────────────────────────────
 
     @Async
     protected void enviarBienvenidaAsync(String email, String nombre, String rol) {
         try { emailService.enviarBienvenida(email, nombre, rol); }
-        catch (Exception e) { log.warn("No se pudo enviar bienvenida a {}: {}", email, e.getMessage()); }
+        catch (Exception e) { log.warn("No se pudo enviar bienvenida: {}", e.getMessage()); }
+    }
+
+    @Async
+    protected void enviarVerificacionEmailAsync(String email, String codigo) {
+        try { emailService.enviarCodigoVerificacion(email, codigo); }
+        catch (Exception e) { log.warn("No se pudo enviar verificación: {}", e.getMessage()); }
+    }
+
+    @Async
+    protected void enviar2FAAsync(String email, String codigo) {
+        try { emailService.enviarCodigo2FA(email, codigo); }
+        catch (Exception e) { log.warn("No se pudo enviar 2FA: {}", e.getMessage()); }
     }
 
     @Async
     protected void enviarCodigoRecuperacionAsync(String email, String codigo) {
         try { emailService.enviarCodigoRecuperacion(email, codigo); }
-        catch (Exception e) { log.warn("No se pudo enviar código a {}: {}", email, e.getMessage()); }
+        catch (Exception e) { log.warn("No se pudo enviar recuperación: {}", e.getMessage()); }
     }
 
     @Async
     protected void enviarPasswordCambiadoAsync(String email, String nombre) {
         try { emailService.enviarPasswordCambiado(email, nombre); }
-        catch (Exception e) { log.warn("No se pudo enviar confirmación a {}: {}", email, e.getMessage()); }
+        catch (Exception e) { log.warn("No se pudo enviar confirmación: {}", e.getMessage()); }
     }
 
     // ─── Mappers ──────────────────────────────────────────────────────────────
@@ -280,6 +424,8 @@ public class AuthService {
                 .sector(u.getSector())
                 .fotoPerfil(u.getFotoPerfil())
                 .creadoEn(u.getCreadoEn())
+                .dosFactores(u.getDosFactores())
+                .emailVerificado(u.getEmailVerificado())
                 .build();
     }
 }

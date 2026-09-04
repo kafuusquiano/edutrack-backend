@@ -93,4 +93,19 @@ public class UsuarioController {
         return ResponseEntity.ok(
                 ApiResponse.ok("Contraseña actualizada correctamente", null));
     }
+
+     // ─── Activar / desactivar 2FA ────────────────────────────────────────────
+ 
+    @PostMapping("/toggle-2fa")
+    public ResponseEntity<ApiResponse<UsuarioDTO>> toggle2FA(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @RequestBody Map<String, Boolean> body) {
+        boolean activar = Boolean.TRUE.equals(body.get("activar"));
+        return ResponseEntity.ok(
+                ApiResponse.ok(
+                        activar ? "Verificación en 2 pasos activada"
+                                : "Verificación en 2 pasos desactivada",
+                        usuarioService.toggle2FA(userDetails.getUsername(), activar)));
+    }
+ 
 }

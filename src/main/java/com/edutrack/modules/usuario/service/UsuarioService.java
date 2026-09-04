@@ -198,6 +198,15 @@ public class UsuarioService {
                 .creadoEn(u.getCreadoEn())
                 .build();
     }
-
+    
+    // ─── Toggle 2FA ─────────────────────────────────────────────────────────
+    
+        @Transactional
+        public UsuarioDTO toggle2FA(String email, boolean activar) {
+            Usuario u = getEntidadByEmail(email);
+            u.setDosFactores(activar);
+            return toDTO(usuarioRepository.save(u));
+        }
+ 
     
 }

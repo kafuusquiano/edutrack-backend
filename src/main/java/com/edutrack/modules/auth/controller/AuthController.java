@@ -1,4 +1,3 @@
-// src/main/java/com/edutrack/modules/auth/controller/AuthController.java
 package com.edutrack.modules.auth.controller;
 
 import com.edutrack.common.response.ApiResponse;
@@ -27,10 +26,11 @@ public class AuthController {
     }
 
     @PostMapping("/register")
-    public ResponseEntity<ApiResponse<AuthResponse>> register(
+    public ResponseEntity<ApiResponse<Void>> register(
             @Valid @RequestBody RegisterRequest request) {
+        authService.register(request);
         return ResponseEntity.ok(
-                ApiResponse.ok("Registro exitoso", authService.register(request)));
+                ApiResponse.ok("Revisa tu correo para verificar tu cuenta", null));
     }
 
     @GetMapping("/me")
@@ -42,20 +42,31 @@ public class AuthController {
                 ApiResponse.ok(authService.getMe(userDetails.getUsername())));
     }
 
-    @PostMapping("/solicitar-recuperacion")
-    public ResponseEntity<ApiResponse<Void>> solicitarRecuperacion(
-            @Valid @RequestBody RecuperarPasswordRequest req) {
-        authService.solicitarRecuperacion(req.getEmail());
+    // ── Verificación de email ─────────────────────────────────────────────────
+
+    @PostMapping("/verificar-email")
+    public ResponseEntity<ApiResponse<AuthResponse>> verificarEmail(
+            @Valid @RequestBody VerificarEmailRequest req) {
         return ResponseEntity.ok(
-                ApiResponse.ok("Código enviado a tu correo electrónico", null));
+                ApiResponse.ok("Email verificado correctamente",
+                        authService.verificarEmail(req.getEmail(), req.getCodigo())));
     }
 
-    @PostMapping("/confirmar-recuperacion")
-    public ResponseEntity<ApiResponse<Void>> confirmarRecuperacion(
-            @Valid @RequestBody ConfirmarRecuperacionRequest req) {
-        authService.confirmarRecuperacion(req);
+    @PostMapping("/reenviar-verificacion")
+    public ResponseEntity<ApiResponse<Void>> reenviarVerificacion(
+            @RequestBody Map<String, String> body) {
+        authService.reenviarVerificacionEmail(body.get("email"));
+        return ResponseEntity.ok(ApiResponse.ok("Código reenviado", null));
+    }
+
+    // ── 2FA ──────────────────────────────────────────────────────────────────
+
+    @PostMapping("/verificar-2fa")
+    public ResponseEntity<ApiResponse<AuthResponse>> verificar2FA(
+            @Valid @RequestBody Verificar2FARequest req) {
         return ResponseEntity.ok(
-                ApiResponse.ok("Contraseña restablecida correctamente", null));
+                ApiResponse.ok("Acceso concedido",
+                        authService.verificar2FA(req.getEmail(), req.getCodigo())));
     }
 
     // ── Google OAuth ──────────────────────────────────────────────────────────
@@ -65,5 +76,30 @@ public class AuthController {
             @RequestBody Map<String, String> body) {
         return ResponseEntity.ok(
                 ApiResponse.ok(authService.loginConGoogle(body.get("token"))));
+    }
+
+    @PostMapping("/completar-perfil")
+    public ResponseEntity<ApiResponse<AuthResponse>> completarPerfil(
+            @RequestParam Long usuarioId,
+            @Valid @RequestBody CompletarPerfilRequest request) {
+        return ResponseEntity.ok(
+                ApiResponse.ok("Perfil completado",
+                        authService.completarPerfilGoogle(usuarioId, request)));
+    }
+
+    // ── Recuperar contraseña ──────────────────────────────────────────────────
+
+    @PostMapping("/solicitar-recuperacion")
+    public ResponseEntity<ApiResponse<Void>> solicitarRecuperacion(
+            @Valid @RequestBody RecuperarPasswordRequest req) {
+        authService.solicitarRecuperacion(req.getEmail());
+        return ResponseEntity.ok(ApiResponse.ok("Código enviado", null));
+    }
+
+    @PostMapping("/confirmar-recuperacion")
+    public ResponseEntity<ApiResponse<Void>> confirmarRecuperacion(
+            @Valid @RequestBody ConfirmarRecuperacionRequest req) {
+        authService.confirmarRecuperacion(req);
+        return ResponseEntity.ok(ApiResponse.ok("Contraseña restablecida", null));
     }
 }

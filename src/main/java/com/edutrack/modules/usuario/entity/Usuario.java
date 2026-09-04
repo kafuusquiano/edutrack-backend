@@ -1,5 +1,5 @@
 package com.edutrack.modules.usuario.entity;
-// Entidad Usuario con campos y roles
+
 import jakarta.persistence.*;
 import lombok.*;
 import org.springframework.security.core.GrantedAuthority;
@@ -32,37 +32,42 @@ public class Usuario implements UserDetails {
     private String password;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
-    private Rol rol;
+    private Rol rol;   // nullable para usuarios Google sin perfil completo
 
-    // Campos adicionales por rol
-    private String carrera;   // ESTUDIANTE
-    private String ciclo;     // ESTUDIANTE
-    private String ruc;       // EMPRESA
-    private String sector;    // EMPRESA
-    private String fotoPerfil;  // EMPRESA, ESTUDIANTE, COORDINADOR
+    private String carrera;
+    private String ciclo;
+    private String ruc;
+    private String sector;
+    private String fotoPerfil;
 
     @Column(nullable = false)
     private Boolean activo = true;
+
+    @Column(nullable = false)
+    private Boolean emailVerificado = false;
+
+    @Column(nullable = false)
+    private Boolean dosFactores = false;
+
+    @Column(nullable = false)
+    private String proveedor = "LOCAL";   // LOCAL | GOOGLE
 
     @Column(updatable = false)
     private LocalDateTime creadoEn;
 
     @PrePersist
-    protected void onCreate() {
-        creadoEn = LocalDateTime.now();
-    }
+    protected void onCreate() { creadoEn = LocalDateTime.now(); }
 
-    // ── UserDetails ──
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
+        if (rol == null) return List.of();
         return List.of(new SimpleGrantedAuthority("ROLE_" + rol.name()));
     }
 
-    @Override public String getUsername()            { return email;  }
-    @Override public String getPassword()            { return password; }
-    @Override public boolean isAccountNonExpired()   { return true; }
-    @Override public boolean isAccountNonLocked()    { return true; }
+    @Override public String getUsername()             { return email;  }
+    @Override public String getPassword()             { return password; }
+    @Override public boolean isAccountNonExpired()    { return true; }
+    @Override public boolean isAccountNonLocked()     { return true; }
     @Override public boolean isCredentialsNonExpired(){ return true; }
-    @Override public boolean isEnabled()             { return activo; }
+    @Override public boolean isEnabled()              { return activo; }
 }
