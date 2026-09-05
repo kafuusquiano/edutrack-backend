@@ -1,4 +1,3 @@
-// src/main/java/com/edutrack/common/service/EmailService.java
 package com.edutrack.common.service;
 
 import jakarta.mail.MessagingException;
@@ -10,6 +9,8 @@ import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
 
 import java.io.UnsupportedEncodingException;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 
 @Service
 @RequiredArgsConstructor
@@ -18,181 +19,227 @@ public class EmailService {
 
     private final JavaMailSender mailSender;
 
-    // ─── Código de verificación (cambio password desde perfil) ──────────────
+    private static final String FROM_EMAIL = "kafuusquiano@gmail.com";
+    private static final String FROM_NAME  = "EduTrack";
+
+    // Logo embebido en Base64 — funciona en todos los clientes de correo
+    private static final String LOGO_SRC = "https://res.cloudinary.com/myvnwjeu/image/upload/v1788588676/logo-edutrack.png";
+
+    // ══════════════════════════════════════════════════════════════════
+    //  MÉTODOS PÚBLICOS
+    // ══════════════════════════════════════════════════════════════════
+
+    public void enviarVerificacionEmail(String destinatario, String codigo) {
+        enviar(destinatario,
+               "Activa tu cuenta en EduTrack",
+               buildEmail(
+                   "Activa tu cuenta",
+                   "Gracias por unirte a EduTrack. Para completar tu registro, ingresa el código de verificación a continuación.",
+                   buildCodigo(codigo, "#1a56db", "#eff6ff", "#bfdbfe"),
+                   "<p style='margin:0 0 8px;color:#6b7280;font-size:13px;'>⏱ Este código expira en <strong>15 minutos</strong>.</p>" +
+                   "<p style='margin:0;color:#9ca3af;font-size:12px;'>Si no creaste una cuenta en EduTrack, puedes ignorar este mensaje.</p>",
+                   null
+               ));
+    }
+
+    public void enviarCodigo2FA(String destinatario, String codigo) {
+        enviar(destinatario,
+               "Tu código de acceso — EduTrack",
+               buildEmail(
+                   "Verificación en 2 pasos",
+                   "Recibimos una solicitud de inicio de sesión en tu cuenta. Usa el siguiente código para confirmar tu identidad.",
+                   buildCodigo(codigo, "#16a34a", "#f0fdf4", "#bbf7d0"),
+                   "<p style='margin:0 0 8px;color:#6b7280;font-size:13px;'>⏱ Válido por <strong>10 minutos</strong>. No compartas este código con nadie.</p>" +
+                   "<p style='margin:0;color:#9ca3af;font-size:12px;'>Si no intentaste iniciar sesión, te recomendamos cambiar tu contraseña de inmediato.</p>",
+                   buildAlerta("🔒 Acceso seguro", "Este código es de un solo uso y expira automáticamente.", "#fef3c7", "#f59e0b")
+               ));
+    }
+
     public void enviarCodigoVerificacion(String destinatario, String codigo) {
-        String asunto = "EduTrack — Código de verificación";
-        String html   = buildCodigoHtml(codigo,
-                "Cambio de contraseña",
-                "Usa el siguiente código para confirmar tu cambio de contraseña.");
-        enviar(destinatario, asunto, html);
+        enviar(destinatario,
+               "Código para cambiar tu contraseña — EduTrack",
+               buildEmail(
+                   "Cambio de contraseña",
+                   "Recibimos tu solicitud para cambiar la contraseña de tu cuenta. Ingresa el código a continuación para continuar.",
+                   buildCodigo(codigo, "#7c3aed", "#f5f3ff", "#ddd6fe"),
+                   "<p style='margin:0 0 8px;color:#6b7280;font-size:13px;'>⏱ Este código expira en <strong>10 minutos</strong>.</p>" +
+                   "<p style='margin:0;color:#9ca3af;font-size:12px;'>Si no solicitaste este cambio, ignora este correo. Tu contraseña actual seguirá siendo válida.</p>",
+                   null
+               ));
     }
 
-    // ─── Código de recuperación (olvidé mi contraseña) ──────────────────────
     public void enviarCodigoRecuperacion(String destinatario, String codigo) {
-        String asunto = "EduTrack — Recuperar contraseña";
-        String html   = buildCodigoHtml(codigo,
-                "Recuperar contraseña",
-                "Recibimos una solicitud para restablecer tu contraseña. Usa el siguiente código:");
-        enviar(destinatario, asunto, html);
+        enviar(destinatario,
+               "Recupera el acceso a tu cuenta — EduTrack",
+               buildEmail(
+                   "Recuperar contraseña",
+                   "Recibimos una solicitud para restablecer la contraseña de tu cuenta. Si fuiste tú, usa el siguiente código.",
+                   buildCodigo(codigo, "#dc2626", "#fef2f2", "#fecaca"),
+                   "<p style='margin:0 0 8px;color:#6b7280;font-size:13px;'>⏱ Este código expira en <strong>10 minutos</strong>.</p>" +
+                   "<p style='margin:0;color:#9ca3af;font-size:12px;'>Si no solicitaste esto, alguien más puede haber intentado acceder a tu cuenta. Te recomendamos revisar tu seguridad.</p>",
+                   buildAlerta("⚠️ Solicitud de restablecimiento", "Si no reconoces esta acción, ignora este correo.", "#fef2f2", "#dc2626")
+               ));
     }
 
-    // ─── Bienvenida al registrarse ───────────────────────────────────────────
     public void enviarBienvenida(String destinatario, String nombre, String rol) {
-        String asunto = "¡Bienvenido/a a EduTrack!";
         String rolLabel = switch (rol) {
             case "ESTUDIANTE"  -> "Estudiante";
             case "EMPRESA"     -> "Empresa";
             case "COORDINADOR" -> "Coordinador";
             default            -> rol;
         };
-        String html = """
-            <div style="font-family:Inter,sans-serif;max-width:480px;margin:0 auto;
-                        padding:40px 32px;border:1px solid #e5e7eb;border-radius:16px;background:#fff">
-              <h2 style="font-size:22px;font-weight:700;color:#1e3a5f;margin:0 0 16px">
-                EduTrack
-              </h2>
-              <h3 style="font-size:18px;color:#111827;margin:0 0 8px">
-                ¡Bienvenido/a, %s!
-              </h3>
-              <p style="color:#6b7280;font-size:14px;margin:0 0 16px">
-                Tu cuenta ha sido creada exitosamente como <strong>%s</strong>.
-                Ya puedes ingresar a la plataforma y comenzar a gestionar tus prácticas preprofesionales.
-              </p>
-              <div style="background:#eff6ff;border-radius:10px;padding:16px;margin-bottom:24px">
-                <p style="color:#1e40af;font-size:13px;font-weight:600;margin:0">
-                  💡 Consejo: Completa tu perfil para aprovechar todas las funcionalidades.
-                </p>
-              </div>
-              <p style="color:#9ca3af;font-size:13px;margin:0">
-                Si no creaste esta cuenta, ignora este correo.
-              </p>
+
+        String[] rolInfo = switch (rol) {
+            case "ESTUDIANTE"  -> new String[]{"📚", "Gestiona tus prácticas preprofesionales, registra tus horas y sube tus documentos desde un solo lugar."};
+            case "EMPRESA"     -> new String[]{"🏢", "Administra a tus practicantes, evalúa su desempeño y gestiona convenios con instituciones educativas."};
+            case "COORDINADOR" -> new String[]{"🎓", "Supervisa solicitudes, revisa reportes y coordina el programa de prácticas de tu institución."};
+            default            -> new String[]{"✨", "Ya puedes acceder a la plataforma y comenzar."};
+        };
+
+        String cuerpo = """
+            <p style='margin:0 0 20px;color:#374151;font-size:15px;line-height:1.6;'>
+              Hola <strong>%s</strong>, bienvenido/a a <strong>EduTrack</strong>.<br>
+              Tu cuenta ha sido creada exitosamente como <strong>%s</strong>.
+            </p>
+            <div style='background:#f8fafc;border-radius:12px;padding:20px 24px;margin-bottom:24px;border-left:4px solid #1a56db;'>
+              <p style='margin:0 0 6px;font-size:16px;'>%s <strong style="color:#1a56db;">¿Qué puedes hacer?</strong></p>
+              <p style='margin:0;color:#6b7280;font-size:14px;line-height:1.5;'>%s</p>
             </div>
-            """.formatted(nombre, rolLabel);
-        enviar(destinatario, asunto, html);
+            """.formatted(nombre, rolLabel, rolInfo[0], rolInfo[1]);
+
+        enviar(destinatario,
+               "¡Bienvenido/a a EduTrack, " + nombre + "!",
+               buildEmail(
+                   "¡Tu cuenta está lista!",
+                   null,
+                   cuerpo,
+                   "<p style='margin:0;color:#9ca3af;font-size:12px;'>Si no creaste esta cuenta, comunícate con el soporte de EduTrack.</p>",
+                   buildAlerta("💡 Consejo", "Completa tu perfil para aprovechar al máximo todas las funcionalidades de la plataforma.", "#eff6ff", "#1a56db")
+               ));
     }
 
-    // ─── Confirmación de cambio de contraseña ────────────────────────────────
     public void enviarPasswordCambiado(String destinatario, String nombre) {
-        String asunto = "EduTrack — Tu contraseña fue cambiada";
-        String html   = """
-            <div style="font-family:Inter,sans-serif;max-width:480px;margin:0 auto;
-                        padding:40px 32px;border:1px solid #e5e7eb;border-radius:16px;background:#fff">
-              <h2 style="font-size:22px;font-weight:700;color:#1e3a5f;margin:0 0 16px">
-                EduTrack
-              </h2>
-              <h3 style="font-size:18px;color:#111827;margin:0 0 8px">
-                Contraseña actualizada
-              </h3>
-              <p style="color:#6b7280;font-size:14px;margin:0 0 16px">
-                Hola <strong>%s</strong>, tu contraseña fue cambiada exitosamente.
-              </p>
-              <div style="background:#f0fdf4;border-radius:10px;padding:16px;margin-bottom:24px;
-                          border:1px solid #bbf7d0">
-                <p style="color:#16a34a;font-size:13px;font-weight:600;margin:0">
-                  ✅ Cambio realizado el %s
-                </p>
-              </div>
-              <p style="color:#6b7280;font-size:13px;margin:0 0 8px">
-                Si no realizaste este cambio, contacta al soporte inmediatamente.
-              </p>
-            </div>
-            """.formatted(nombre, java.time.LocalDate.now()
-                .format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")));
-        enviar(destinatario, asunto, html);
+        String fecha = LocalDate.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+        String cuerpo = """
+            <p style='margin:0 0 20px;color:#374151;font-size:15px;line-height:1.6;'>
+              Hola <strong>%s</strong>, tu contraseña fue actualizada correctamente el <strong>%s</strong>.
+            </p>
+            """.formatted(nombre, fecha);
+
+        enviar(destinatario,
+               "Tu contraseña fue cambiada — EduTrack",
+               buildEmail(
+                   "Contraseña actualizada",
+                   null,
+                   cuerpo,
+                   "<p style='margin:0;color:#9ca3af;font-size:12px;'>Si no realizaste este cambio, comunícate con soporte de inmediato.</p>",
+                   buildAlerta("✅ Cambio exitoso", "Tu cuenta está protegida. Recuerda no compartir tu contraseña con nadie.", "#f0fdf4", "#16a34a")
+               ));
     }
 
-    
-    // ─── Verificación de email al registrarse ────────────────────────────────
-    public void enviarVerificacionEmail(String destinatario, String codigo) {
-        String asunto = "EduTrack — Verifica tu correo electrónico";
-        String html   = """
-            <div style="font-family:Inter,sans-serif;max-width:480px;margin:0 auto;
-                        padding:40px 32px;border:1px solid #e5e7eb;border-radius:16px;background:#fff">
-              <h2 style="font-size:22px;font-weight:700;color:#1e3a5f;margin:0 0 16px">
-                EduTrack
-              </h2>
-              <h3 style="font-size:18px;color:#111827;margin:0 0 8px">
-                Verifica tu correo electrónico
-              </h3>
-              <p style="color:#6b7280;font-size:14px;margin:0 0 24px">
-                Gracias por registrarte. Usa el siguiente código para activar tu cuenta.
-                Válido por <strong>15 minutos</strong>.
-              </p>
-              <div style="background:#eff6ff;border-radius:12px;padding:24px;
-                          text-align:center;margin-bottom:24px;border:1px solid #bfdbfe">
-                <span style="font-size:40px;font-weight:800;letter-spacing:12px;color:#1a56db">
-                  %s
-                </span>
-              </div>
-              <p style="color:#9ca3af;font-size:13px;margin:0">
-                Si no creaste una cuenta en EduTrack, ignora este correo.
-              </p>
-            </div>
-            """.formatted(codigo);
-        enviar(destinatario, asunto, html);
-    }
- 
-    // ─── Código de verificación en 2 pasos (2FA) ─────────────────────────────
-    public void enviarCodigo2FA(String destinatario, String codigo) {
-        String asunto = "EduTrack — Código de acceso";
-        String html   = """
-            <div style="font-family:Inter,sans-serif;max-width:480px;margin:0 auto;
-                        padding:40px 32px;border:1px solid #e5e7eb;border-radius:16px;background:#fff">
-              <h2 style="font-size:22px;font-weight:700;color:#1e3a5f;margin:0 0 16px">
-                EduTrack
-              </h2>
-              <h3 style="font-size:18px;color:#111827;margin:0 0 8px">
-                Verificación en 2 pasos
-              </h3>
-              <p style="color:#6b7280;font-size:14px;margin:0 0 24px">
-                Alguien está intentando iniciar sesión en tu cuenta. Usa este código para confirmar
-                que eres tú. Válido por <strong>10 minutos</strong>.
-              </p>
-              <div style="background:#f0fdf4;border-radius:12px;padding:24px;
-                          text-align:center;margin-bottom:24px;border:1px solid #bbf7d0">
-                <span style="font-size:40px;font-weight:800;letter-spacing:12px;color:#16a34a">
-                  %s
-                </span>
-              </div>
-              <p style="color:#9ca3af;font-size:13px;margin:0">
-                Si no intentaste iniciar sesión, cambia tu contraseña inmediatamente.
-              </p>
-            </div>
-            """.formatted(codigo);
-        enviar(destinatario, asunto, html);
-    }
-    
+    // ══════════════════════════════════════════════════════════════════
+    //  CONSTRUCTORES INTERNOS
+    // ══════════════════════════════════════════════════════════════════
 
-    // ─── Internos ────────────────────────────────────────────────────────────
-
-    private String buildCodigoHtml(String codigo, String titulo, String descripcion) {
+    private String buildCodigo(String codigo, String colorTexto, String colorFondo, String colorBorde) {
         return """
-            <div style="font-family:Inter,sans-serif;max-width:480px;margin:0 auto;
-                        padding:40px 32px;border:1px solid #e5e7eb;border-radius:16px;background:#fff">
-              <h2 style="font-size:22px;font-weight:700;color:#1e3a5f;margin:0 0 16px">
-                EduTrack
-              </h2>
-              <h3 style="font-size:18px;color:#111827;margin:0 0 8px">%s</h3>
-              <p style="color:#6b7280;font-size:14px;margin:0 0 24px">%s</p>
-              <div style="background:#f3f4f6;border-radius:12px;padding:24px;
-                          text-align:center;margin-bottom:24px">
-                <span style="font-size:40px;font-weight:800;letter-spacing:12px;color:#1e3a5f">
-                  %s
-                </span>
-              </div>
-              <p style="color:#9ca3af;font-size:13px;margin:0">
-                ⏱ Válido por <strong>10 minutos</strong>.
-                Si no solicitaste este cambio, ignora este correo.
+            <div style='background:%s;border:1.5px solid %s;border-radius:16px;
+                        padding:28px 24px;text-align:center;margin:24px 0;'>
+              <p style='margin:0 0 8px;font-size:12px;font-weight:600;
+                         color:%s;letter-spacing:1px;text-transform:uppercase;'>
+                Código de verificación
               </p>
+              <span style='font-size:44px;font-weight:800;letter-spacing:14px;
+                           color:%s;font-family:monospace;'>
+                %s
+              </span>
             </div>
-            """.formatted(titulo, descripcion, codigo);
+            """.formatted(colorFondo, colorBorde, colorTexto, colorTexto, codigo);
+    }
+
+    private String buildAlerta(String titulo, String mensaje, String fondo, String color) {
+        return """
+            <div style='background:%s;border-radius:10px;padding:14px 18px;margin-top:20px;
+                        border-left:3px solid %s;'>
+              <p style='margin:0 0 4px;font-size:13px;font-weight:600;color:%s;'>%s</p>
+              <p style='margin:0;font-size:12px;color:#6b7280;line-height:1.5;'>%s</p>
+            </div>
+            """.formatted(fondo, color, color, titulo, mensaje);
+    }
+
+    private String buildEmail(String titulo, String subtitulo,
+                               String contenido, String pieTexto, String alertaExtra) {
+        String subtituloHtml = subtitulo != null
+            ? "<p style='margin:8px 0 0;color:#6b7280;font-size:14px;line-height:1.5;'>" + subtitulo + "</p>"
+            : "";
+        String alertaHtml = alertaExtra != null ? alertaExtra : "";
+
+        return """
+            <!DOCTYPE html>
+            <html lang="es">
+            <head>
+              <meta charset="UTF-8">
+              <meta name="viewport" content="width=device-width, initial-scale=1.0">
+              <title>EduTrack</title>
+            </head>
+            <body style="margin:0;padding:0;background:#f1f5f9;font-family:'Segoe UI',Arial,sans-serif;">
+              <table width="100%%" cellpadding="0" cellspacing="0" style="background:#f1f5f9;padding:32px 16px;">
+                <tr><td align="center">
+                  <table width="100%%" cellpadding="0" cellspacing="0"
+                         style="max-width:560px;background:#ffffff;border-radius:20px;
+                                box-shadow:0 4px 24px rgba(0,0,0,0.08);overflow:hidden;">
+                    <tr>
+                      <td style="background:linear-gradient(135deg,#1a56db 0%%,#1e40af 100%%);
+                                 padding:32px 40px;text-align:center;">
+                        <img src="%s" alt="EduTrack" width="72" height="72"
+                             style="border-radius:16px;display:block;margin:0 auto 16px;
+                                    background:#fff;padding:4px;" />
+                        <h1 style="margin:0;font-size:22px;font-weight:700;color:#ffffff;letter-spacing:-0.3px;">
+                          EduTrack
+                        </h1>
+                        <p style="margin:4px 0 0;font-size:12px;color:rgba(255,255,255,0.7);letter-spacing:0.5px;">
+                          Plataforma de Gestión de Prácticas Preprofesionales
+                        </p>
+                      </td>
+                    </tr>
+                    <tr>
+                      <td style="padding:36px 40px 28px;">
+                        <h2 style="margin:0 0 8px;font-size:20px;font-weight:700;color:#111827;">%s</h2>
+                        %s
+                        <div style="height:1px;background:#f3f4f6;margin:20px 0;"></div>
+                        %s
+                        %s
+                        %s
+                      </td>
+                    </tr>
+                    <tr>
+                      <td style="background:#f8fafc;padding:20px 40px;border-top:1px solid #e5e7eb;">
+                        <p style="margin:0 0 4px;font-size:12px;color:#9ca3af;text-align:center;">
+                          Este correo fue enviado automáticamente por EduTrack.<br>
+                          Por favor no respondas a este mensaje.
+                        </p>
+                        <p style="margin:12px 0 0;font-size:11px;color:#d1d5db;text-align:center;">
+                          © %d EduTrack · Todos los derechos reservados
+                        </p>
+                      </td>
+                    </tr>
+                  </table>
+                </td></tr>
+              </table>
+            </body>
+            </html>
+            """.formatted(
+                LOGO_SRC, titulo, subtituloHtml,
+                contenido, pieTexto, alertaHtml,
+                LocalDate.now().getYear()
+            );
     }
 
     private void enviar(String destinatario, String asunto, String html) {
         try {
             MimeMessage message = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
-            helper.setFrom("kafuusquiano@gmail.com", "EduTrack");
+            helper.setFrom(FROM_EMAIL, FROM_NAME);
             helper.setTo(destinatario);
             helper.setSubject(asunto);
             helper.setText(html, true);
