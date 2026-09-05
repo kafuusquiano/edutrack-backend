@@ -52,6 +52,7 @@ public class AuthService {
 
     // ─── Login ───────────────────────────────────────────────────────────────
 
+    @Transactional
     public AuthResponse login(LoginRequest request) {
         log.info("=== LOGIN ATTEMPT: {} ===", request.getEmail());
 

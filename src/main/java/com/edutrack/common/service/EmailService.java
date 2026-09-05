@@ -101,6 +101,68 @@ public class EmailService {
         enviar(destinatario, asunto, html);
     }
 
+    
+    // ─── Verificación de email al registrarse ────────────────────────────────
+    public void enviarVerificacionEmail(String destinatario, String codigo) {
+        String asunto = "EduTrack — Verifica tu correo electrónico";
+        String html   = """
+            <div style="font-family:Inter,sans-serif;max-width:480px;margin:0 auto;
+                        padding:40px 32px;border:1px solid #e5e7eb;border-radius:16px;background:#fff">
+              <h2 style="font-size:22px;font-weight:700;color:#1e3a5f;margin:0 0 16px">
+                EduTrack
+              </h2>
+              <h3 style="font-size:18px;color:#111827;margin:0 0 8px">
+                Verifica tu correo electrónico
+              </h3>
+              <p style="color:#6b7280;font-size:14px;margin:0 0 24px">
+                Gracias por registrarte. Usa el siguiente código para activar tu cuenta.
+                Válido por <strong>15 minutos</strong>.
+              </p>
+              <div style="background:#eff6ff;border-radius:12px;padding:24px;
+                          text-align:center;margin-bottom:24px;border:1px solid #bfdbfe">
+                <span style="font-size:40px;font-weight:800;letter-spacing:12px;color:#1a56db">
+                  %s
+                </span>
+              </div>
+              <p style="color:#9ca3af;font-size:13px;margin:0">
+                Si no creaste una cuenta en EduTrack, ignora este correo.
+              </p>
+            </div>
+            """.formatted(codigo);
+        enviar(destinatario, asunto, html);
+    }
+ 
+    // ─── Código de verificación en 2 pasos (2FA) ─────────────────────────────
+    public void enviarCodigo2FA(String destinatario, String codigo) {
+        String asunto = "EduTrack — Código de acceso";
+        String html   = """
+            <div style="font-family:Inter,sans-serif;max-width:480px;margin:0 auto;
+                        padding:40px 32px;border:1px solid #e5e7eb;border-radius:16px;background:#fff">
+              <h2 style="font-size:22px;font-weight:700;color:#1e3a5f;margin:0 0 16px">
+                EduTrack
+              </h2>
+              <h3 style="font-size:18px;color:#111827;margin:0 0 8px">
+                Verificación en 2 pasos
+              </h3>
+              <p style="color:#6b7280;font-size:14px;margin:0 0 24px">
+                Alguien está intentando iniciar sesión en tu cuenta. Usa este código para confirmar
+                que eres tú. Válido por <strong>10 minutos</strong>.
+              </p>
+              <div style="background:#f0fdf4;border-radius:12px;padding:24px;
+                          text-align:center;margin-bottom:24px;border:1px solid #bbf7d0">
+                <span style="font-size:40px;font-weight:800;letter-spacing:12px;color:#16a34a">
+                  %s
+                </span>
+              </div>
+              <p style="color:#9ca3af;font-size:13px;margin:0">
+                Si no intentaste iniciar sesión, cambia tu contraseña inmediatamente.
+              </p>
+            </div>
+            """.formatted(codigo);
+        enviar(destinatario, asunto, html);
+    }
+    
+
     // ─── Internos ────────────────────────────────────────────────────────────
 
     private String buildCodigoHtml(String codigo, String titulo, String descripcion) {
