@@ -10,20 +10,19 @@ import com.edutrack.modules.usuario.entity.Rol;
 import com.edutrack.modules.usuario.entity.Usuario;
 import com.edutrack.modules.usuario.repository.CodigoVerificacionRepository;
 import com.edutrack.modules.usuario.repository.UsuarioRepository;
+import com.edutrack.common.service.CloudinaryService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.stream.Collectors;
-
-import com.edutrack.common.service.CloudinaryService;
-import org.springframework.web.multipart.MultipartFile;
 
 @Service
 @RequiredArgsConstructor
@@ -34,7 +33,7 @@ public class UsuarioService {
     private final CodigoVerificacionRepository codigoRepo;
     private final EmailService                 emailService;
     private final PasswordEncoder              passwordEncoder;
-    private final CloudinaryService cloudinaryService;
+    private final CloudinaryService            cloudinaryService;
 
     private static final String TIPO_CAMBIO_PASSWORD = "CAMBIO_PASSWORD";
 
@@ -50,7 +49,6 @@ public class UsuarioService {
                 .stream().map(this::toDTO).collect(Collectors.toList());
     }
 
-    /** Uso interno: devuelve entidad completa (para AuthService, etc.) */
     public Usuario getEntidadById(Long id) {
         return usuarioRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado"));
@@ -86,14 +84,11 @@ public class UsuarioService {
 
     @Transactional
     public void solicitarCodigoCambioPassword(String email) {
-        // Verificar que el usuario existe
         usuarioRepository.findByEmail(email)
                 .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado"));
 
-        // Invalidar códigos anteriores
         codigoRepo.invalidarCodigos(email, TIPO_CAMBIO_PASSWORD);
 
-        // Generar código de 6 dígitos
         String codigo = String.format("%06d", new SecureRandom().nextInt(1_000_000));
 
         codigoRepo.save(CodigoVerificacion.builder()
@@ -111,12 +106,10 @@ public class UsuarioService {
     @Transactional
     public void cambiarPassword(String email, String codigo,
                                 String nuevaPassword, String confirmarPassword) {
-        // Validaciones básicas
         if (!nuevaPassword.equals(confirmarPassword)) {
             throw new BadRequestException("Las contraseñas no coinciden");
         }
 
-        // Buscar código vigente
         CodigoVerificacion cv = codigoRepo
                 .findTopByEmailAndTipoAndUsadoFalseOrderByIdDesc(email, TIPO_CAMBIO_PASSWORD)
                 .orElseThrow(() -> new BadRequestException(
@@ -130,7 +123,6 @@ public class UsuarioService {
             throw new BadRequestException("Código incorrecto");
         }
 
-        // Marcar como usado y guardar nueva password
         cv.setUsado(true);
         codigoRepo.save(cv);
 
@@ -139,11 +131,46 @@ public class UsuarioService {
         usuarioRepository.save(u);
 
         enviarPasswordCambiadoAsync(u.getEmail(), u.getNombre());
-
         log.info("Password actualizado exitosamente para: {}", email);
     }
 
-    // ─── Notificaciones async ────────────────────────────────────────────────
+    // ─── Toggle 2FA ──────────────────────────────────────────────────────────
+
+    @Transactional
+    public UsuarioDTO toggle2FA(String email, boolean activar) {
+        Usuario u = getEntidadByEmail(email);
+        u.setDosFactores(activar);
+        usuarioRepository.save(u);
+        enviar2FAToggleAsync(u.getEmail(), u.getNombre(), activar);
+        log.info("2FA {} para: {}", activar ? "activado" : "desactivado", email);
+        return toDTO(u);
+    }
+
+    // ─── Foto de perfil ─────────────────────────────────────────────────────
+
+    @Transactional
+    public UsuarioDTO actualizarFoto(Long id, MultipartFile file) {
+        Usuario u = getEntidadById(id);
+        if (u.getFotoPerfil() != null) {
+            cloudinaryService.eliminarFoto(id);
+        }
+        String url = cloudinaryService.subirFotoPerfil(file, id);
+        u.setFotoPerfil(url);
+        return toDTO(usuarioRepository.save(u));
+    }
+
+    @Transactional
+    public UsuarioDTO eliminarFoto(Long id) {
+        Usuario u = getEntidadById(id);
+        if (u.getFotoPerfil() != null) {
+            cloudinaryService.eliminarFoto(id);
+            u.setFotoPerfil(null);
+            usuarioRepository.save(u);
+        }
+        return toDTO(u);
+    }
+
+    // ─── Async helpers ────────────────────────────────────────────────────────
 
     @Async
     public void enviarPasswordCambiadoAsync(String email, String nombre) {
@@ -154,34 +181,16 @@ public class UsuarioService {
         }
     }
 
-    // ─── Foto de perfil ─────────────────────────────────────────────────────
-
-        @Transactional
-        public UsuarioDTO actualizarFoto(Long id, MultipartFile file) {
-            Usuario u = getEntidadById(id);
-
-            // Si ya tiene foto, eliminar la anterior
-            if (u.getFotoPerfil() != null) {
-                cloudinaryService.eliminarFoto(id);
-            }
-
-            String url = cloudinaryService.subirFotoPerfil(file, id);
-            u.setFotoPerfil(url);
-            return toDTO(usuarioRepository.save(u));
+    @Async
+    public void enviar2FAToggleAsync(String email, String nombre, boolean activado) {
+        try {
+            emailService.enviar2FAToggle(email, nombre, activado);
+        } catch (Exception e) {
+            log.warn("No se pudo enviar notificación 2FA a {}: {}", email, e.getMessage());
         }
+    }
 
-        @Transactional
-        public UsuarioDTO eliminarFoto(Long id) {
-            Usuario u = getEntidadById(id);
-            if (u.getFotoPerfil() != null) {
-                cloudinaryService.eliminarFoto(id);
-                u.setFotoPerfil(null);
-                usuarioRepository.save(u);
-            }
-            return toDTO(u);
-        }
-
-    // ─── Mapper ─────────────────────────────────────────────────────────────
+    // ─── Mapper ──────────────────────────────────────────────────────────────
 
     public UsuarioDTO toDTO(Usuario u) {
         return UsuarioDTO.builder()
@@ -193,20 +202,9 @@ public class UsuarioService {
                 .ciclo(u.getCiclo())
                 .ruc(u.getRuc())
                 .sector(u.getSector())
-                .fotoPerfil(u.getFotoPerfil()) 
+                .fotoPerfil(u.getFotoPerfil())
                 .activo(u.getActivo())
                 .creadoEn(u.getCreadoEn())
                 .build();
     }
-    
-    // ─── Toggle 2FA ─────────────────────────────────────────────────────────
-    
-        @Transactional
-        public UsuarioDTO toggle2FA(String email, boolean activar) {
-            Usuario u = getEntidadByEmail(email);
-            u.setDosFactores(activar);
-            return toDTO(usuarioRepository.save(u));
-        }
- 
-    
 }

@@ -61,7 +61,7 @@ public class EmailService {
                buildEmail(
                    "Cambio de contraseña",
                    "Recibimos tu solicitud para cambiar la contraseña de tu cuenta. Ingresa el código a continuación para continuar.",
-                   buildCodigo(codigo, "#7c3aed", "#f5f3ff", "#ddd6fe"),
+                   buildCodigo(codigo, "#000000", "#f5f3ff", "#ddd6fe"),
                    "<p style='margin:0 0 8px;color:#6b7280;font-size:13px;'>⏱ Este código expira en <strong>10 minutos</strong>.</p>" +
                    "<p style='margin:0;color:#9ca3af;font-size:12px;'>Si no solicitaste este cambio, ignora este correo. Tu contraseña actual seguirá siendo válida.</p>",
                    null
@@ -137,6 +137,36 @@ public class EmailService {
                ));
     }
 
+        public void enviar2FAToggle(String destinatario, String nombre, boolean activado) {
+        String estado  = activado ? "activada" : "desactivada";
+        String emoji   = activado ? "🔒" : "🔓";
+        String color   = activado ? "#16a34a" : "#dc2626";
+        String fondo   = activado ? "#f0fdf4" : "#fef2f2";
+        String borde   = activado ? "#bbf7d0" : "#fecaca";
+
+        String cuerpo = """
+            <p style='margin:0 0 20px;color:#374151;font-size:15px;line-height:1.6;'>
+              Hola <strong>%s</strong>, la verificación en 2 pasos de tu cuenta
+              ha sido <strong>%s</strong> exitosamente.
+            </p>
+            """.formatted(nombre, estado);
+
+        enviar(destinatario,
+              "Verificación en 2 pasos " + estado + " — EduTrack",
+              buildEmail(
+                  emoji + " Verificación en 2 pasos " + estado,
+                  null,
+                  cuerpo,
+                  "<p style='margin:0;color:#9ca3af;font-size:12px;'>Si no realizaste este cambio, cambia tu contraseña de inmediato.</p>",
+                  buildAlerta(
+                      activado ? "✅ Mayor seguridad activada"
+                                : "⚠️ Seguridad reducida",
+                      activado ? "Ahora recibirás un código en tu correo cada vez que inicies sesión."
+                                : "Tu cuenta ya no requiere un código adicional para iniciar sesión.",
+                      fondo, color
+                  )
+              ));
+    }
     // ══════════════════════════════════════════════════════════════════
     //  CONSTRUCTORES INTERNOS
     // ══════════════════════════════════════════════════════════════════
