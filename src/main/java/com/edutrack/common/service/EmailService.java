@@ -21,12 +21,10 @@ public class EmailService {
 
     private static final String FROM_EMAIL = "kafuusquiano@gmail.com";
     private static final String FROM_NAME  = "EduTrack";
-
-    // Logo embebido en Base64 — funciona en todos los clientes de correo
-    private static final String LOGO_SRC = "https://res.cloudinary.com/myvnwjeu/image/upload/v1788588676/logo-edutrack.png";
+    private static final String LOGO_SRC   = "https://res.cloudinary.com/myvnwjeu/image/upload/v1788588676/logo-edutrack.png";
 
     // ══════════════════════════════════════════════════════════════════
-    //  MÉTODOS PÚBLICOS
+    //  MÉTODOS PÚBLICOS — AUTH
     // ══════════════════════════════════════════════════════════════════
 
     public void enviarVerificacionEmail(String destinatario, String codigo) {
@@ -137,12 +135,11 @@ public class EmailService {
                ));
     }
 
-        public void enviar2FAToggle(String destinatario, String nombre, boolean activado) {
-        String estado  = activado ? "activada" : "desactivada";
-        String emoji   = activado ? "🔒" : "🔓";
-        String color   = activado ? "#16a34a" : "#dc2626";
-        String fondo   = activado ? "#f0fdf4" : "#fef2f2";
-        String borde   = activado ? "#bbf7d0" : "#fecaca";
+    public void enviar2FAToggle(String destinatario, String nombre, boolean activado) {
+        String estado = activado ? "activada" : "desactivada";
+        String emoji  = activado ? "🔒" : "🔓";
+        String color  = activado ? "#16a34a" : "#dc2626";
+        String fondo  = activado ? "#f0fdf4" : "#fef2f2";
 
         String cuerpo = """
             <p style='margin:0 0 20px;color:#374151;font-size:15px;line-height:1.6;'>
@@ -152,21 +149,109 @@ public class EmailService {
             """.formatted(nombre, estado);
 
         enviar(destinatario,
-              "Verificación en 2 pasos " + estado + " — EduTrack",
-              buildEmail(
-                  emoji + " Verificación en 2 pasos " + estado,
-                  null,
-                  cuerpo,
-                  "<p style='margin:0;color:#9ca3af;font-size:12px;'>Si no realizaste este cambio, cambia tu contraseña de inmediato.</p>",
-                  buildAlerta(
-                      activado ? "✅ Mayor seguridad activada"
-                                : "⚠️ Seguridad reducida",
-                      activado ? "Ahora recibirás un código en tu correo cada vez que inicies sesión."
+               "Verificación en 2 pasos " + estado + " — EduTrack",
+               buildEmail(
+                   emoji + " Verificación en 2 pasos " + estado,
+                   null,
+                   cuerpo,
+                   "<p style='margin:0;color:#9ca3af;font-size:12px;'>Si no realizaste este cambio, cambia tu contraseña de inmediato.</p>",
+                   buildAlerta(
+                       activado ? "✅ Mayor seguridad activada" : "⚠️ Seguridad reducida",
+                       activado ? "Ahora recibirás un código en tu correo cada vez que inicies sesión."
                                 : "Tu cuenta ya no requiere un código adicional para iniciar sesión.",
-                      fondo, color
-                  )
-              ));
+                       fondo, color
+                   )
+               ));
     }
+
+    // ══════════════════════════════════════════════════════════════════
+    //  MÉTODOS PÚBLICOS — NOTIFICACIONES
+    // ══════════════════════════════════════════════════════════════════
+
+    public void enviarNotificacionSolicitud(String destinatario, String nombre,
+                                             String estado, String empresa) {
+        String textoEstado = switch (estado) {
+            case "APROBADA"   -> "Tu solicitud en <strong>" + empresa + "</strong> ha sido <strong style='color:#16a34a;'>aprobada</strong>. Pronto serás contactado para iniciar.";
+            case "RECHAZADA"  -> "Tu solicitud en <strong>" + empresa + "</strong> fue <strong style='color:#dc2626;'>rechazada</strong>. Puedes enviar una nueva solicitud.";
+            case "EN_CURSO"   -> "Tu práctica en <strong>" + empresa + "</strong> ha <strong style='color:#1a56db;'>iniciado formalmente</strong>. ¡Mucho éxito!";
+            case "FINALIZADA" -> "Tu práctica en <strong>" + empresa + "</strong> ha <strong>finalizado</strong>. Recuerda completar la evaluación.";
+            default           -> "El estado de tu solicitud cambió a: <strong>" + estado + "</strong>.";
+        };
+
+        String[] alerta = switch (estado) {
+            case "APROBADA"   -> new String[]{"✅ ¡Solicitud aprobada!", "Revisa los detalles en la plataforma y prepárate para iniciar.", "#f0fdf4", "#16a34a"};
+            case "RECHAZADA"  -> new String[]{"ℹ️ Solicitud no aprobada", "No te desanimes, puedes postular a otras empresas disponibles.", "#fef2f2", "#dc2626"};
+            case "EN_CURSO"   -> new String[]{"🚀 ¡Práctica iniciada!", "Recuerda registrar tus horas semanalmente en EduTrack.", "#eff6ff", "#1a56db"};
+            case "FINALIZADA" -> new String[]{"🎓 Práctica finalizada", "Completa la evaluación final para cerrar tu expediente.", "#f5f3ff", "#7c3aed"};
+            default           -> new String[]{"📋 Estado actualizado", "Ingresa a EduTrack para más detalles.", "#f8fafc", "#6b7280"};
+        };
+
+        String cuerpo = """
+            <p style='margin:0 0 16px;color:#374151;font-size:15px;line-height:1.6;'>
+              Hola <strong>%s</strong>,
+            </p>
+            <p style='margin:0;color:#374151;font-size:15px;line-height:1.6;'>
+              %s
+            </p>
+            """.formatted(nombre, textoEstado);
+
+        enviar(destinatario,
+               "EduTrack — Tu solicitud fue actualizada",
+               buildEmail(
+                   "Actualización de solicitud",
+                   "Tienes una novedad sobre tu práctica preprofesional.",
+                   cuerpo,
+                   "<p style='margin:0;color:#9ca3af;font-size:12px;'>Ingresa a EduTrack para ver todos los detalles.</p>",
+                   buildAlerta(alerta[0], alerta[1], alerta[2], alerta[3])
+               ));
+    }
+
+    public void enviarHorasCompletas(String destinatario, String nombre) {
+        String cuerpo = """
+            <p style='margin:0 0 16px;color:#374151;font-size:15px;line-height:1.6;'>
+              Hola <strong>%s</strong>,
+            </p>
+            <p style='margin:0;color:#374151;font-size:15px;line-height:1.6;'>
+              ¡Felicitaciones! Has completado las <strong>horas mínimas requeridas</strong>
+              para tu práctica preprofesional. Este es un gran logro en tu formación académica.
+            </p>
+            """.formatted(nombre);
+
+        enviar(destinatario,
+               "EduTrack — ¡Horas completadas!",
+               buildEmail(
+                   "¡Horas completadas! 🎉",
+                   "Has alcanzado el mínimo de horas requeridas.",
+                   cuerpo,
+                   "<p style='margin:0;color:#9ca3af;font-size:12px;'>Ingresa a EduTrack para continuar con el proceso de cierre de tu práctica.</p>",
+                   buildAlerta("🏆 ¡Gran logro!", "Recuerda completar tu informe final y la evaluación para cerrar tu expediente.", "#f0fdf4", "#16a34a")
+               ));
+    }
+
+    public void enviarAlertaConvenio(String destinatario, String nombreEmpresa,
+                                      String fechaVencimiento) {
+        String cuerpo = """
+            <p style='margin:0 0 16px;color:#374151;font-size:15px;line-height:1.6;'>
+              El convenio de <strong>%s</strong> con la Universidad Tecnológica del Perú
+              vence el <strong>%s</strong>.
+            </p>
+            <p style='margin:0;color:#374151;font-size:15px;line-height:1.6;'>
+              Es necesario iniciar el proceso de renovación para garantizar la continuidad
+              de los practicantes activos.
+            </p>
+            """.formatted(nombreEmpresa, fechaVencimiento);
+
+        enviar(destinatario,
+               "EduTrack — Convenio próximo a vencer",
+               buildEmail(
+                   "⚠️ Convenio por vencer",
+                   "Se requiere acción para renovar el convenio.",
+                   cuerpo,
+                   "<p style='margin:0;color:#9ca3af;font-size:12px;'>Contacte al coordinador académico para gestionar la renovación.</p>",
+                   buildAlerta("⏰ Acción requerida", "Si no se renueva el convenio, los practicantes activos podrían verse afectados.", "#fef3c7", "#f59e0b")
+               ));
+    }
+
     // ══════════════════════════════════════════════════════════════════
     //  CONSTRUCTORES INTERNOS
     // ══════════════════════════════════════════════════════════════════

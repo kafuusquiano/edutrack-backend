@@ -31,7 +31,6 @@ public class GlobalExceptionHandler {
                 .body(ApiResponse.error(ex.getMessage()));
     }
 
-    // ← Debe ir ANTES del handler genérico
     @ExceptionHandler(AuthenticationException.class)
     public ResponseEntity<ApiResponse<Void>> handleAuthException(AuthenticationException ex) {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
@@ -48,9 +47,9 @@ public class GlobalExceptionHandler {
                 .body(ApiResponse.error(errors));
     }
 
-    // ← Handler genérico siempre al final
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiResponse<Void>> handleGeneral(Exception ex) {
+        ex.printStackTrace(); // ← ver stack trace completo en consola
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                 .body(ApiResponse.error("Error interno: " + ex.getMessage()));
     }

@@ -65,7 +65,8 @@ public class RegistroHorasService {
                     solicitud.getEstudiante().getNombre(), HORAS_MINIMAS);
             notificacionService.notificarHorasCompletas(
                     solicitud.getEstudiante().getEmail(),
-                    solicitud.getEstudiante().getNombre()
+                    solicitud.getEstudiante().getNombre(),
+                    solicitud.getEstudiante().getId()
             );
         }
 

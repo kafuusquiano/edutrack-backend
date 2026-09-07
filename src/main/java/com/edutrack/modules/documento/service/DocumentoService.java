@@ -1,5 +1,5 @@
 package com.edutrack.modules.documento.service;
-// Integración con Cloudinary para subida de PDFs e imágenes
+
 import com.cloudinary.Cloudinary;
 import com.cloudinary.utils.ObjectUtils;
 import com.edutrack.common.exception.BadRequestException;
@@ -22,9 +22,11 @@ import java.util.Map;
 @Slf4j
 public class DocumentoService {
 
+    private static final long MAX_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
+
     private final DocumentoRepository documentoRepository;
     private final SolicitudRepository solicitudRepository;
-    private final Cloudinary cloudinary;
+    private final Cloudinary          cloudinary;
 
     public List<Documento> getBySolicitud(Long solicitudId) {
         return documentoRepository.findBySolicitudId(solicitudId);
@@ -35,6 +37,9 @@ public class DocumentoService {
                                     String tipoStr) {
         if (archivo.isEmpty()) {
             throw new BadRequestException("El archivo no puede estar vacío");
+        }
+        if (archivo.getSize() > MAX_SIZE_BYTES) {
+            throw new BadRequestException("El archivo no debe superar 10 MB");
         }
 
         var solicitud = solicitudRepository.findById(solicitudId)
@@ -48,13 +53,13 @@ public class DocumentoService {
         }
 
         try {
-            // Subir a Cloudinary
             Map uploadResult = cloudinary.uploader().upload(
                     archivo.getBytes(),
                     ObjectUtils.asMap(
-                            "folder",          "edutrack/documentos",
-                            "resource_type",   "auto",
-                            "public_id",       "doc_" + solicitudId + "_" + System.currentTimeMillis()
+                            "folder",        "edutrack/documentos",
+                            "resource_type", "auto",
+                            "type",          "upload",
+                            "public_id",     "doc_" + solicitudId + "_" + System.currentTimeMillis()
                     )
             );
 
@@ -80,14 +85,20 @@ public class DocumentoService {
     public void eliminarDocumento(Long id) {
         Documento doc = documentoRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Documento no encontrado"));
-        try {
-            cloudinary.uploader().destroy(
-                    doc.getPublicId(),
-                    ObjectUtils.asMap("resource_type", "auto")
-            );
-        } catch (IOException e) {
-            log.warn("No se pudo eliminar de Cloudinary: {}", e.getMessage());
+
+        if (doc.getPublicId() != null && !doc.getPublicId().isBlank()) {
+            try {
+                cloudinary.uploader().destroy(
+                        doc.getPublicId(),
+                        ObjectUtils.asMap("resource_type", "raw")
+                );
+                log.info("Documento eliminado de Cloudinary: {}", doc.getPublicId());
+            } catch (Exception e) {
+                log.warn("No se pudo eliminar de Cloudinary (se eliminará solo de BD): {}", e.getMessage());
+            }
         }
+
         documentoRepository.delete(doc);
+        log.info("Documento {} eliminado de BD", id);
     }
 }

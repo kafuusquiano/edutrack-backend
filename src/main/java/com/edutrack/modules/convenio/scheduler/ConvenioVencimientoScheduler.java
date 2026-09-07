@@ -1,10 +1,12 @@
 package com.edutrack.modules.convenio.scheduler;
-// Job diario: detecta convenios por vencer y envía alertas
+
 import com.edutrack.modules.auditoria.service.AuditoriaService;
 import com.edutrack.modules.convenio.entity.Convenio;
 import com.edutrack.modules.convenio.entity.EstadoConvenio;
 import com.edutrack.modules.convenio.repository.ConvenioRepository;
 import com.edutrack.modules.notificacion.service.NotificacionService;
+import com.edutrack.modules.usuario.entity.Rol;
+import com.edutrack.modules.usuario.repository.UsuarioRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -21,6 +23,7 @@ public class ConvenioVencimientoScheduler {
     private final ConvenioRepository  convenioRepository;
     private final NotificacionService notificacionService;
     private final AuditoriaService    auditoriaService;
+    private final UsuarioRepository   usuarioRepository;
 
     @Scheduled(cron = "0 0 8 * * *")
     public void verificarConvenios() {
@@ -30,10 +33,12 @@ public class ConvenioVencimientoScheduler {
         LocalDate limite = hoy.plusDays(30);
         List<Convenio> todos = convenioRepository.findAll();
 
-        int vencidos    = 0;
-        int porVencer   = 0;
+        int vencidos  = 0;
+        int porVencer = 0;
 
         for (Convenio c : todos) {
+
+            // ── VENCIDO ──────────────────────────────────────────────────────
             if (c.getFechaFin().isBefore(hoy) &&
                 c.getEstado() != EstadoConvenio.VENCIDO) {
 
@@ -41,12 +46,23 @@ public class ConvenioVencimientoScheduler {
                 convenioRepository.save(c);
                 vencidos++;
 
+                // Notificar a todos los coordinadores
+                usuarioRepository.findByRol(Rol.COORDINADOR).forEach(coord ->
+                    notificacionService.notificarConvenioVencimiento(
+                        coord.getEmail(),
+                        c.getEmpresa().getNombre(),
+                        c.getFechaFin().toString(),
+                        coord.getId()
+                    )
+                );
+
                 auditoriaService.registrar(
                     "SISTEMA", "VENCIMIENTO",
                     "Convenio", "Convenio ID " + c.getId() + " marcado como VENCIDO",
                     "scheduler"
                 );
 
+            // ── POR VENCER ───────────────────────────────────────────────────
             } else if (!c.getFechaFin().isBefore(hoy) &&
                         c.getFechaFin().isBefore(limite) &&
                         c.getEstado() == EstadoConvenio.VIGENTE) {
@@ -58,10 +74,15 @@ public class ConvenioVencimientoScheduler {
                 // Notificar a la empresa
                 String emailContacto = c.getEmpresa().getContactoEmail();
                 if (emailContacto != null && !emailContacto.isEmpty()) {
+                    Long empresaUsuarioId = c.getEmpresa().getUsuario() != null
+                        ? c.getEmpresa().getUsuario().getId()
+                        : null;
+
                     notificacionService.notificarConvenioVencimiento(
                         emailContacto,
                         c.getEmpresa().getNombre(),
-                        c.getFechaFin().toString()
+                        c.getFechaFin().toString(),
+                        empresaUsuarioId
                     );
                 }
 
