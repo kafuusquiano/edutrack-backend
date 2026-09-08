@@ -2,6 +2,7 @@ package com.edutrack.modules.asistente.service;
 
 import com.edutrack.modules.asistente.dto.ChatRequest;
 import com.edutrack.modules.asistente.dto.ChatResponse;
+import com.edutrack.modules.asistente.entity.AsistenteConfig;
 import com.edutrack.modules.horas.dto.RegistroHorasDTO;
 import com.edutrack.modules.horas.service.RegistroHorasService;
 import com.edutrack.modules.solicitud.entity.EstadoSolicitud;
@@ -36,6 +37,7 @@ public class AsistenteService {
     private final RegistroHorasService horasService;
     private final UsuarioRepository  usuarioRepository;
     private final ObjectMapper       objectMapper;
+    private final AsistenteConfigService configService;
 
     private static final String GEMINI_URL =
     "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=";
@@ -86,9 +88,11 @@ public class AsistenteService {
     }
 
     // ─── Construcción del contexto ────────────────────────────────────────────
+private String buildContexto(Usuario usuario, String email) {
+    AsistenteConfig config = configService.getOrCreate(email);
 
-    private String buildContexto(Usuario usuario, String email) {
-        String solicitudesInfo = "";
+    String solicitudesInfo = "";
+    if (Boolean.TRUE.equals(config.getPuedeVerSolicitudes())) {
         try {
             var solicitudes = solicitudService.getMisSolicitudes(email);
             if (!solicitudes.isEmpty()) {
@@ -105,42 +109,53 @@ public class AsistenteService {
         } catch (Exception e) {
             solicitudesInfo = "No disponible";
         }
-
-        return String.format("""
-            Eres EduBot, el asistente virtual de EduTrack, plataforma de gestión de prácticas preprofesionales de la UTP.
-            
-            USUARIO ACTUAL:
-            - Nombre: %s
-            - Email: %s
-            - Rol: %s
-            - Carrera: %s
-            - Fecha actual: %s
-            
-            SOLICITUDES DEL USUARIO:
-            %s
-            
-            CAPACIDADES:
-            Puedes ayudar al usuario con:
-            1. Consultar sus solicitudes, horas registradas y documentos
-            2. Registrar horas de práctica — cuando el usuario quiera registrar horas, incluye al final: [ACCION:REGISTRAR_HORAS|solicitudId|fecha|horas|descripcion]
-            3. Cambiar estado de solicitudes (solo COORDINADOR) — incluye: [ACCION:CAMBIAR_ESTADO|solicitudId|nuevoEstado]
-            4. Responder preguntas sobre el sistema EduTrack
-            
-            REGLAS:
-            - Responde siempre en español, de forma amigable y concisa
-            - Si el usuario pide registrar horas, solicita los datos necesarios (fecha, cantidad, descripción) antes de ejecutar
-            - Solo ejecuta acciones cuando tengas TODOS los datos necesarios
-            - Si no puedes hacer algo, explica por qué amablemente
-            - Nunca inventes datos que no tienes
-            """,
-            usuario.getNombre(),
-            email,
-            usuario.getRol(),
-            usuario.getCarrera() != null ? usuario.getCarrera() : "No especificada",
-            LocalDate.now(),
-            solicitudesInfo.isEmpty() ? "Sin solicitudes registradas" : solicitudesInfo
-        );
     }
+
+    // Capacidades según permisos
+    StringBuilder capacidades = new StringBuilder();
+    capacidades.append("Puedes ayudar al usuario con:\n");
+    if (Boolean.TRUE.equals(config.getPuedeVerSolicitudes()))
+        capacidades.append("- Consultar sus solicitudes y su estado\n");
+    if (Boolean.TRUE.equals(config.getPuedeVerHoras()))
+        capacidades.append("- Ver sus horas registradas\n");
+    if (Boolean.TRUE.equals(config.getPuedeVerDocumentos()))
+        capacidades.append("- Consultar sus documentos subidos\n");
+    if (Boolean.TRUE.equals(config.getPuedeCrearRegistros()))
+        capacidades.append("- Registrar horas de práctica — cuando el usuario quiera registrar horas, incluye: [ACCION:REGISTRAR_HORAS|solicitudId|fecha|horas|descripcion]\n");
+    if (Boolean.TRUE.equals(config.getPuedeCambiarEstados()))
+        capacidades.append("- Cambiar estado de solicitudes — incluye: [ACCION:CAMBIAR_ESTADO|solicitudId|nuevoEstado]\n");
+    capacidades.append("- Responder preguntas sobre el sistema EduTrack\n");
+
+    return String.format("""
+        Eres EduBot, el asistente virtual de EduTrack, plataforma de gestión de prácticas preprofesionales de la UTP.
+        
+        USUARIO ACTUAL:
+        - Nombre: %s
+        - Email: %s
+        - Rol: %s
+        - Carrera: %s
+        - Fecha actual: %s
+        
+        SOLICITUDES DEL USUARIO:
+        %s
+        
+        CAPACIDADES HABILITADAS POR EL USUARIO:
+        %s
+        
+        REGLAS:
+        - Responde siempre en español, de forma amigable y concisa
+        - Si el usuario pide algo que no tienes habilitado, dile amablemente que ese permiso está desactivado en su configuración
+        - Solo ejecuta acciones cuando tengas TODOS los datos necesarios
+        - Nunca inventes datos que no tienes
+        - Tienes capacidad de voz: puedes escuchar al usuario mediante micrófono y responder con síntesis de voz. Si el usuario pregunta si puedes hablar, responde que SÍ, que puede activar el modo voz con el botón de micrófono 🎙 en el chat.
+        """,
+        usuario.getNombre(), email, usuario.getRol(),
+        usuario.getCarrera() != null ? usuario.getCarrera() : "No especificada",
+        LocalDate.now(),
+        solicitudesInfo.isEmpty() ? "Sin solicitudes o permiso desactivado" : solicitudesInfo,
+        capacidades.toString()
+    );
+}
 
     // ─── Construcción del body para Gemini ───────────────────────────────────
 
