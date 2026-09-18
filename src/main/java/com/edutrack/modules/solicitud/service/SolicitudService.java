@@ -1,9 +1,10 @@
 package com.edutrack.modules.solicitud.service;
-// Lógica del flujo PENDIENTE→APROBADA→EN_CURSO→FINALIZADA
+
 import com.edutrack.common.exception.BadRequestException;
 import com.edutrack.common.exception.ResourceNotFoundException;
 import com.edutrack.modules.convenio.repository.ConvenioRepository;
 import com.edutrack.modules.empresa.repository.EmpresaRepository;
+import com.edutrack.modules.horas.repository.RegistroHorasRepository; // ← AÑADIR
 import com.edutrack.modules.notificacion.service.NotificacionService;
 import com.edutrack.modules.solicitud.dto.SolicitudDTO;
 import com.edutrack.modules.solicitud.dto.SolicitudRequestDTO;
@@ -28,6 +29,7 @@ public class SolicitudService {
     private final EmpresaRepository empresaRepository;
     private final ConvenioRepository convenioRepository;
     private final NotificacionService notificacionService;
+    private final RegistroHorasRepository registroHorasRepository; // ← AÑADIR
 
     public List<SolicitudDTO> getAll() {
         return solicitudRepository.findAll().stream().map(this::toDTO).collect(Collectors.toList());
@@ -67,15 +69,29 @@ public class SolicitudService {
         return toDTO(solicitudRepository.save(solicitud));
     }
 
-    public SolicitudDTO updateEstado(Long id, Map<String, String> body, String email) {
-        Solicitud solicitud = solicitudRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Solicitud no encontrada"));
-        EstadoSolicitud nuevoEstado = EstadoSolicitud.valueOf(body.get("estado"));
-        solicitud.setEstado(nuevoEstado);
-        Solicitud saved = solicitudRepository.save(solicitud);
-        notificacionService.notificarCambioEstado(saved);
-        return toDTO(saved);
+  public SolicitudDTO updateEstado(Long id, Map<String, String> body, String email) {
+    Solicitud solicitud = solicitudRepository.findById(id)
+            .orElseThrow(() -> new ResourceNotFoundException("Solicitud no encontrada"));
+
+    EstadoSolicitud nuevoEstado = EstadoSolicitud.valueOf(body.get("estado"));
+
+    // Validación: solo se puede FINALIZAR si completó 480 horas
+    if (nuevoEstado == EstadoSolicitud.FINALIZADA) {
+        int horasRegistradas = registroHorasRepository
+                .sumHorasBySolicitudId(solicitud.getId());
+
+        if (horasRegistradas < 480) {
+            throw new BadRequestException(
+                    "No se puede finalizar la práctica: el estudiante tiene "
+                    + horasRegistradas + " de 480 horas requeridas.");
+        }
     }
+
+    solicitud.setEstado(nuevoEstado);
+    Solicitud saved = solicitudRepository.save(solicitud);
+    notificacionService.notificarCambioEstado(saved);
+    return toDTO(saved);
+}
 
     private SolicitudDTO toDTO(Solicitud s) {
         return SolicitudDTO.builder()

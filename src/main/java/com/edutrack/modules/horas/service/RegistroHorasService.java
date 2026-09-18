@@ -60,9 +60,18 @@ public class RegistroHorasService {
 
         // Verificar si alcanzó el mínimo de horas
         Integer totalAcumulado = horasRepository.sumHorasBySolicitudId(dto.getSolicitudId());
-        if (totalAcumulado >= HORAS_MINIMAS) {
-            log.info("Estudiante {} completó las {} horas mínimas",
-                    solicitud.getEstudiante().getNombre(), HORAS_MINIMAS);
+        if (totalAcumulado >= HORAS_MINIMAS
+                && solicitud.getEstado() != EstadoSolicitud.FINALIZADA) {
+
+            // ── Finalizar la práctica automáticamente ──
+            solicitud.setEstado(EstadoSolicitud.FINALIZADA);
+            solicitudRepository.save(solicitud);
+
+            log.info("Solicitud {} finalizada automáticamente: {} completó las {} horas mínimas",
+                    solicitud.getId(),
+                    solicitud.getEstudiante().getNombre(),
+                    HORAS_MINIMAS);
+
             notificacionService.notificarHorasCompletas(
                     solicitud.getEstudiante().getEmail(),
                     solicitud.getEstudiante().getNombre(),

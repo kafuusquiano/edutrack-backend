@@ -39,7 +39,7 @@ public class EvaluacionService {
                 .tipo(dto.getTipo())
                 .puntualidad(    p.getOrDefault("puntualidad",     0))
                 .responsabilidad(p.getOrDefault("responsabilidad", 0))
-                .trabajoEquipo(  p.getOrDefault("trabajo_equipo",  0))
+                .trabajoEquipo(  p.getOrDefault("trabajoEquipo",   0))  // camelCase — coincide con el frontend
                 .conocimientos(  p.getOrDefault("conocimientos",   0))
                 .comunicacion(   p.getOrDefault("comunicacion",    0))
                 .comentario(dto.getComentario())
@@ -49,7 +49,9 @@ public class EvaluacionService {
 
         // Marcar solicitud como evaluada si ambas evaluaciones existen
         List<Evaluacion> evaluaciones = evaluacionRepository.findBySolicitudId(dto.getSolicitudId());
-        if (evaluaciones.size() >= 2) {
+        boolean estudianteEvaluo = evaluaciones.stream()
+            .anyMatch(e -> e.getTipo().name().equals("ESTUDIANTE_A_EMPRESA"));
+        if (estudianteEvaluo) {
             solicitud.setEvaluada(true);
             solicitudRepository.save(solicitud);
         }
