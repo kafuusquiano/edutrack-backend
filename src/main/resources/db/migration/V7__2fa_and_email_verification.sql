@@ -1,9 +1,0 @@
-ALTER TABLE usuarios
-    ADD COLUMN email_verificado  BOOLEAN      NOT NULL DEFAULT FALSE,
-    ADD COLUMN dos_factores      BOOLEAN      NOT NULL DEFAULT FALSE,
-    ADD COLUMN proveedor         VARCHAR(20)  NOT NULL DEFAULT 'LOCAL';
-
-ALTER TABLE usuarios
-    MODIFY COLUMN rol ENUM('ESTUDIANTE','EMPRESA','COORDINADOR') NULL;
-
-UPDATE usuarios SET email_verificado = TRUE;

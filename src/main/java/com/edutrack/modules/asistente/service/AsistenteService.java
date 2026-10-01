@@ -9,12 +9,12 @@ import com.edutrack.modules.solicitud.service.SolicitudService;
 import com.edutrack.modules.usuario.entity.Rol;
 import com.edutrack.modules.usuario.entity.Usuario;
 import com.edutrack.modules.usuario.repository.UsuarioRepository;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -31,28 +31,34 @@ public class AsistenteService {
     @Value("${gemini.api.key}")
     private String geminiApiKey;
 
+    // Modelo configurable: gemini.model=... en application.properties (opcional)
+    @Value("${gemini.model:gemini-3.6-flash}")
+    private String geminiModel;
+
     private final SolicitudService       solicitudService;
     private final RegistroHorasService   horasService;
     private final UsuarioRepository      usuarioRepository;
     private final ObjectMapper           objectMapper;
     private final AsistenteConfigService configService;
 
-   private static final String GEMINI_URL =
-    "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent?key=";
+    private static final String GEMINI_BASE_URL =
+            "https://generativelanguage.googleapis.com/v1beta/models/";
+
+    // Cliente HTTP reutilizable (es thread-safe)
+    private final HttpClient httpClient = HttpClient.newHttpClient();
+
     // ── Entry point ──────────────────────────────────────────────────────────
 
     public ChatResponse chat(ChatRequest request, String email) {
         try {
-            listarModelos();
-
             Usuario usuario = usuarioRepository.findByEmail(email)
                     .orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
 
             AsistenteConfig config = configService.getOrCreate(email);
 
-            String body     = buildGeminiBody(request, usuario, config);
-            String raw      = callGemini(body);
-            JsonNode root   = objectMapper.readTree(raw);
+            String body   = buildGeminiBody(request, usuario, config);
+            String raw    = callGemini(body);
+            JsonNode root = objectMapper.readTree(raw);
 
             // Guard contra candidates vacío
             JsonNode candidates = root.path("candidates");
@@ -81,7 +87,7 @@ public class AsistenteService {
 
                     // Segunda llamada con el resultado — pasamos el part completo
                     String respuestaFinal = callGeminiConResultado(
-                        request, usuario, config, functionName, args, resultado, part
+                            request, usuario, config, functionName, args, resultado, part
                     );
 
                     return ChatResponse.builder()
@@ -113,9 +119,9 @@ public class AsistenteService {
         // ── TODOS LOS ROLES ───────────────────────────────────────────────────
         if (Boolean.TRUE.equals(config.getPuedeVerSolicitudes())) {
             declarations.add(tool(
-                "obtener_solicitudes",
-                "Obtiene la lista de solicitudes del usuario actual con su estado, empresa y fechas.",
-                Map.of("type", "object", "properties", Map.of())
+                    "obtener_solicitudes",
+                    "Obtiene la lista de solicitudes del usuario actual con su estado, empresa y fechas.",
+                    Map.of("type", "object", "properties", Map.of())
             ));
         }
 
@@ -124,41 +130,41 @@ public class AsistenteService {
 
             if (Boolean.TRUE.equals(config.getPuedeVerHoras())) {
                 declarations.add(tool(
-                    "obtener_horas",
-                    "Obtiene el total de horas registradas y el historial del estudiante.",
-                    props("solicitud_id", "integer",
-                          "ID de la solicitud/práctica activa para consultar las horas")
+                        "obtener_horas",
+                        "Obtiene el total de horas registradas y el historial del estudiante.",
+                        props("solicitud_id", "integer",
+                                "ID de la solicitud/práctica activa para consultar las horas")
                 ));
             }
 
             if (Boolean.TRUE.equals(config.getPuedeCrearRegistros())) {
                 declarations.add(tool(
-                    "registrar_horas",
-                    "Registra horas de práctica preprofesional. " +
-                    "Antes de ejecutar, muestra un resumen y pide confirmación explícita al usuario.",
-                    Map.of(
-                        "type", "object",
-                        "properties", Map.of(
-                            "solicitud_id", Map.of("type", "integer",
-                                "description", "ID de la solicitud activa"),
-                            "fecha",        Map.of("type", "string",
-                                "description", "Fecha en formato YYYY-MM-DD"),
-                            "horas",        Map.of("type", "integer",
-                                "description", "Cantidad de horas entre 1 y 24"),
-                            "descripcion",  Map.of("type", "string",
-                                "description", "Descripción de las actividades realizadas")
-                        ),
-                        "required", List.of("solicitud_id", "fecha", "horas", "descripcion")
-                    )
+                        "registrar_horas",
+                        "Registra horas de práctica preprofesional. " +
+                        "Antes de ejecutar, muestra un resumen y pide confirmación explícita al usuario.",
+                        Map.of(
+                                "type", "object",
+                                "properties", Map.of(
+                                        "solicitud_id", Map.of("type", "integer",
+                                                "description", "ID de la solicitud activa"),
+                                        "fecha", Map.of("type", "string",
+                                                "description", "Fecha en formato YYYY-MM-DD"),
+                                        "horas", Map.of("type", "integer",
+                                                "description", "Cantidad de horas entre 1 y 24"),
+                                        "descripcion", Map.of("type", "string",
+                                                "description", "Descripción de las actividades realizadas")
+                                ),
+                                "required", List.of("solicitud_id", "fecha", "horas", "descripcion")
+                        )
                 ));
             }
 
             if (Boolean.TRUE.equals(config.getPuedeVerDocumentos())) {
                 declarations.add(tool(
-                    "obtener_documentos",
-                    "Obtiene la lista de documentos subidos para una solicitud.",
-                    props("solicitud_id", "integer",
-                          "ID de la solicitud para consultar sus documentos")
+                        "obtener_documentos",
+                        "Obtiene la lista de documentos subidos para una solicitud.",
+                        props("solicitud_id", "integer",
+                                "ID de la solicitud para consultar sus documentos")
                 ));
             }
         }
@@ -168,27 +174,27 @@ public class AsistenteService {
 
             if (Boolean.TRUE.equals(config.getPuedeVerSolicitudes())) {
                 declarations.add(tool(
-                    "obtener_practicantes",
-                    "Obtiene la lista de practicantes activos en la empresa.",
-                    Map.of("type", "object", "properties", Map.of())
+                        "obtener_practicantes",
+                        "Obtiene la lista de practicantes activos en la empresa.",
+                        Map.of("type", "object", "properties", Map.of())
                 ));
             }
 
             if (Boolean.TRUE.equals(config.getPuedeCambiarEstados())) {
                 declarations.add(tool(
-                    "cambiar_estado_solicitud",
-                    "Cambia el estado de una solicitud. Estados: APROBADA, RECHAZADA, EN_CURSO, FINALIZADA. " +
-                    "Pide confirmación antes de ejecutar.",
-                    Map.of(
-                        "type", "object",
-                        "properties", Map.of(
-                            "solicitud_id", Map.of("type", "integer",
-                                "description", "ID de la solicitud"),
-                            "nuevo_estado", Map.of("type", "string",
-                                "description", "APROBADA, RECHAZADA, EN_CURSO o FINALIZADA")
-                        ),
-                        "required", List.of("solicitud_id", "nuevo_estado")
-                    )
+                        "cambiar_estado_solicitud",
+                        "Cambia el estado de una solicitud. Estados: APROBADA, RECHAZADA, EN_CURSO, FINALIZADA. " +
+                        "Pide confirmación antes de ejecutar.",
+                        Map.of(
+                                "type", "object",
+                                "properties", Map.of(
+                                        "solicitud_id", Map.of("type", "integer",
+                                                "description", "ID de la solicitud"),
+                                        "nuevo_estado", Map.of("type", "string",
+                                                "description", "APROBADA, RECHAZADA, EN_CURSO o FINALIZADA")
+                                ),
+                                "required", List.of("solicitud_id", "nuevo_estado")
+                        )
                 ));
             }
         }
@@ -198,35 +204,35 @@ public class AsistenteService {
 
             if (Boolean.TRUE.equals(config.getPuedeVerSolicitudes())) {
                 declarations.add(tool(
-                    "obtener_todas_solicitudes",
-                    "Obtiene todas las solicitudes del sistema.",
-                    props("estado", "string",
-                          "Filtrar por estado: PENDIENTE, APROBADA, RECHAZADA, EN_CURSO, FINALIZADA (opcional)")
+                        "obtener_todas_solicitudes",
+                        "Obtiene todas las solicitudes del sistema.",
+                        props("estado", "string",
+                                "Filtrar por estado: PENDIENTE, APROBADA, RECHAZADA, EN_CURSO, FINALIZADA (opcional)")
                 ));
             }
 
             if (Boolean.TRUE.equals(config.getPuedeCambiarEstados())) {
                 declarations.add(tool(
-                    "cambiar_estado_solicitud",
-                    "Cambia el estado de cualquier solicitud. Pide confirmación antes de ejecutar.",
-                    Map.of(
-                        "type", "object",
-                        "properties", Map.of(
-                            "solicitud_id", Map.of("type", "integer",
-                                "description", "ID de la solicitud"),
-                            "nuevo_estado", Map.of("type", "string",
-                                "description", "Nuevo estado de la solicitud")
-                        ),
-                        "required", List.of("solicitud_id", "nuevo_estado")
-                    )
+                        "cambiar_estado_solicitud",
+                        "Cambia el estado de cualquier solicitud. Pide confirmación antes de ejecutar.",
+                        Map.of(
+                                "type", "object",
+                                "properties", Map.of(
+                                        "solicitud_id", Map.of("type", "integer",
+                                                "description", "ID de la solicitud"),
+                                        "nuevo_estado", Map.of("type", "string",
+                                                "description", "Nuevo estado de la solicitud")
+                                ),
+                                "required", List.of("solicitud_id", "nuevo_estado")
+                        )
                 ));
             }
 
             if (Boolean.TRUE.equals(config.getPuedeVerUsuarios())) {
                 declarations.add(tool(
-                    "obtener_estudiantes",
-                    "Obtiene la lista de estudiantes registrados en el sistema.",
-                    Map.of("type", "object", "properties", Map.of())
+                        "obtener_estudiantes",
+                        "Obtiene la lista de estudiantes registrados en el sistema.",
+                        Map.of("type", "object", "properties", Map.of())
                 ));
             }
         }
@@ -237,8 +243,8 @@ public class AsistenteService {
     // ── Ejecutar función ─────────────────────────────────────────────────────
 
     private String ejecutarFuncion(String nombre, JsonNode args,
-                                    String email, Usuario usuario,
-                                    AsistenteConfig config) {
+                                   String email, Usuario usuario,
+                                   AsistenteConfig config) {
         try {
             return switch (nombre) {
 
@@ -246,7 +252,7 @@ public class AsistenteService {
                     if (!Boolean.TRUE.equals(config.getPuedeVerSolicitudes()))
                         yield error("permiso denegado");
                     yield objectMapper.writeValueAsString(
-                        solicitudService.getMisSolicitudes(email)
+                            solicitudService.getMisSolicitudes(email)
                     );
                 }
 
@@ -255,8 +261,8 @@ public class AsistenteService {
                         yield error("permiso denegado");
                     Long solId = args.get("solicitud_id").asLong();
                     yield objectMapper.writeValueAsString(Map.of(
-                        "totalHoras", horasService.getTotalHoras(solId),
-                        "historial",  horasService.getBySolicitud(solId)
+                            "totalHoras", horasService.getTotalHoras(solId),
+                            "historial",  horasService.getBySolicitud(solId)
                     ));
                 }
 
@@ -271,10 +277,10 @@ public class AsistenteService {
                     var reg = horasService.registrar(dto);
                     log.info("EduBot: horas registradas para {}", email);
                     yield objectMapper.writeValueAsString(Map.of(
-                        "exito",     true,
-                        "registroId", reg.getId(),
-                        "horas",      reg.getHoras(),
-                        "fecha",      reg.getFecha().toString()
+                            "exito",      true,
+                            "registroId", reg.getId(),
+                            "horas",      reg.getHoras(),
+                            "fecha",      reg.getFecha().toString()
                     ));
                 }
 
@@ -288,7 +294,7 @@ public class AsistenteService {
                     if (!Boolean.TRUE.equals(config.getPuedeVerSolicitudes()))
                         yield error("permiso denegado");
                     yield objectMapper.writeValueAsString(
-                        solicitudService.getByEmpresa(email)
+                            solicitudService.getByEmpresa(email)
                     );
                 }
 
@@ -300,9 +306,9 @@ public class AsistenteService {
                     solicitudService.updateEstado(solId, Map.of("estado", est), email);
                     log.info("EduBot: estado {} aplicado a solicitud {}", est, solId);
                     yield objectMapper.writeValueAsString(Map.of(
-                        "exito",       true,
-                        "solicitudId", solId,
-                        "nuevoEstado", est
+                            "exito",       true,
+                            "solicitudId", solId,
+                            "nuevoEstado", est
                     ));
                 }
 
@@ -310,16 +316,24 @@ public class AsistenteService {
                     if (!Boolean.TRUE.equals(config.getPuedeVerSolicitudes()))
                         yield error("permiso denegado");
                     yield objectMapper.writeValueAsString(
-                        solicitudService.getAll()
+                            solicitudService.getAll()
                     );
                 }
 
                 case "obtener_estudiantes" -> {
                     if (!Boolean.TRUE.equals(config.getPuedeVerUsuarios()))
                         yield error("permiso denegado");
-                    yield objectMapper.writeValueAsString(
-                        usuarioRepository.findByRol(Rol.ESTUDIANTE)
-                    );
+                    // Solo campos seguros: nunca enviar la entidad completa (incluye password)
+                    List<Map<String, Object>> estudiantes = new ArrayList<>();
+                    for (Usuario u : usuarioRepository.findByRol(Rol.ESTUDIANTE)) {
+                        Map<String, Object> m = new LinkedHashMap<>();
+                        m.put("id",      u.getId());
+                        m.put("nombre",  u.getNombre());
+                        m.put("email",   u.getEmail());
+                        m.put("carrera", u.getCarrera() != null ? u.getCarrera() : "");
+                        estudiantes.add(m);
+                    }
+                    yield objectMapper.writeValueAsString(estudiantes);
                 }
 
                 default -> error("función no reconocida: " + nombre);
@@ -333,23 +347,23 @@ public class AsistenteService {
     // ── Construir body Gemini ────────────────────────────────────────────────
 
     private String buildGeminiBody(ChatRequest request, Usuario usuario,
-                                    AsistenteConfig config) throws Exception {
-        List<Map<String, Object>> contents = buildContents(request);
+                                   AsistenteConfig config) throws Exception {
+        List<Map<String, Object>> contents     = buildContents(request);
         List<Map<String, Object>> declarations = buildTools(usuario, config);
 
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("system_instruction", Map.of(
-            "parts", List.of(Map.of("text", buildSystemPrompt(usuario, config)))
+                "parts", List.of(Map.of("text", buildSystemPrompt(usuario, config)))
         ));
         body.put("contents", contents);
         body.put("generationConfig", Map.of(
-            "temperature",     0.3,
-            "maxOutputTokens", 1024
+                "temperature",     0.3,
+                "maxOutputTokens", 1024
         ));
         if (!declarations.isEmpty()) {
             body.put("tools", List.of(Map.of("function_declarations", declarations)));
             body.put("tool_config", Map.of(
-                "function_calling_config", Map.of("mode", "AUTO")
+                    "function_calling_config", Map.of("mode", "AUTO")
             ));
         }
         return objectMapper.writeValueAsString(body);
@@ -358,10 +372,10 @@ public class AsistenteService {
     // ── Segunda llamada con resultado de función ─────────────────────────────
 
     private String callGeminiConResultado(ChatRequest request, Usuario usuario,
-                                           AsistenteConfig config,
-                                           String functionName, JsonNode args,
-                                           String resultado,
-                                           JsonNode functionCallPart) throws Exception {
+                                          AsistenteConfig config,
+                                          String functionName, JsonNode args,
+                                          String resultado,
+                                          JsonNode functionCallPart) throws Exception {
         List<Map<String, Object>> contents = buildContents(request);
 
         // Part del model con el functionCall original
@@ -381,25 +395,25 @@ public class AsistenteService {
         }
 
         contents.add(Map.of(
-            "role", "user",
-            "parts", List.of(Map.of(
-                "functionResponse", Map.of(
-                    "name",     functionName,
-                    "response", Map.of("content", resultadoObj)
-                )
-            ))
+                "role", "user",
+                "parts", List.of(Map.of(
+                        "functionResponse", Map.of(
+                                "name",     functionName,
+                                "response", Map.of("content", resultadoObj)
+                        )
+                ))
         ));
 
         List<Map<String, Object>> declarations = buildTools(usuario, config);
 
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("system_instruction", Map.of(
-            "parts", List.of(Map.of("text", buildSystemPrompt(usuario, config)))
+                "parts", List.of(Map.of("text", buildSystemPrompt(usuario, config)))
         ));
         body.put("contents", contents);
         body.put("generationConfig", Map.of(
-            "temperature",     0.3,
-            "maxOutputTokens", 1024
+                "temperature",     0.3,
+                "maxOutputTokens", 1024
         ));
         if (!declarations.isEmpty()) {
             body.put("tools", List.of(Map.of("function_declarations", declarations)));
@@ -429,7 +443,7 @@ public class AsistenteService {
                     for (var s : solicitudes) {
                         sb.append("- ID ").append(s.getId())
                           .append(": ").append(s.getEmpresa() != null
-                              ? s.getEmpresa().getNombre() : "N/A")
+                                  ? s.getEmpresa().getNombre() : "N/A")
                           .append(" | Estado: ").append(s.getEstado())
                           .append(" | ").append(s.getFechaInicio())
                           .append(" → ").append(s.getFechaFin()).append("\n");
@@ -440,32 +454,32 @@ public class AsistenteService {
         }
 
         return """
-            Eres EduBot, asistente virtual de EduTrack (UTP).
-            Ayudas con la gestión de prácticas preprofesionales.
+                Eres EduBot, asistente virtual de EduTrack (UTP).
+                Ayudas con la gestión de prácticas preprofesionales.
 
-            USUARIO:
-            - Nombre: %s
-            - Rol: %s
-            - Carrera: %s
-            - Fecha actual: %s
+                USUARIO:
+                - Nombre: %s
+                - Rol: %s
+                - Carrera: %s
+                - Fecha actual: %s
 
-            SOLICITUDES ACTIVAS:
-            %s
+                SOLICITUDES ACTIVAS:
+                %s
 
-            INSTRUCCIONES:
-            - Responde en español, claro y conciso (máximo 3 oraciones)
-            - Para registrar horas o cambiar estados: muestra un resumen y pide confirmación antes de ejecutar
-            - Si el usuario confirma con "sí", "confirmo" o similar, ejecuta la función
-            - Si un permiso está desactivado, indica al usuario que lo active en Perfil → Asistente IA → Permisos
-            - Puedes interactuar por voz: el usuario activa el micrófono 🎙 en el chat
-            - Nunca inventes datos; usa solo las funciones disponibles
-            """.formatted(
+                INSTRUCCIONES:
+                - Responde en español, claro y conciso (máximo 3 oraciones)
+                - Para registrar horas o cambiar estados: muestra un resumen y pide confirmación antes de ejecutar
+                - Si el usuario confirma con "sí", "confirmo" o similar, ejecuta la función
+                - Si un permiso está desactivado, indica al usuario que lo active en Perfil → Asistente IA → Permisos
+                - Puedes interactuar por voz: el usuario activa el micrófono 🎙 en el chat
+                - Nunca inventes datos; usa solo las funciones disponibles
+                """.formatted(
                 usuario.getNombre(),
                 usuario.getRol(),
                 usuario.getCarrera() != null ? usuario.getCarrera() : "No especificada",
                 LocalDate.now(),
                 solicitudesInfo
-            );
+        );
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────────
@@ -475,44 +489,44 @@ public class AsistenteService {
         if (request.getHistorial() != null) {
             for (var msg : request.getHistorial()) {
                 contents.add(Map.of(
-                    "role",  msg.getRol(),
-                    "parts", List.of(Map.of("text", msg.getTexto()))
+                        "role",  msg.getRol(),
+                        "parts", List.of(Map.of("text", msg.getTexto()))
                 ));
             }
         }
         contents.add(Map.of(
-            "role",  "user",
-            "parts", List.of(Map.of("text", request.getMensaje()))
+                "role",  "user",
+                "parts", List.of(Map.of("text", request.getMensaje()))
         ));
         return contents;
     }
 
+    private String callGemini(String body) throws Exception {
+        // La API key va en el header, no en la URL, para que no quede en logs
+        HttpRequest req = HttpRequest.newBuilder()
+                .uri(URI.create(GEMINI_BASE_URL + geminiModel + ":generateContent"))
+                .header("Content-Type", "application/json")
+                .header("x-goog-api-key", geminiApiKey)
+                .POST(HttpRequest.BodyPublishers.ofString(body))
+                .build();
 
-private String callGemini(String body) throws Exception {
-    HttpClient client = HttpClient.newHttpClient();
-    HttpRequest req = HttpRequest.newBuilder()
-            .uri(URI.create(GEMINI_URL + geminiApiKey))
-            .header("Content-Type", "application/json")
-            .POST(HttpRequest.BodyPublishers.ofString(body))
-            .build();
+        for (int intento = 1; intento <= 3; intento++) {
+            String response = httpClient.send(req, HttpResponse.BodyHandlers.ofString()).body();
+            JsonNode root = objectMapper.readTree(response);
+            int code = root.path("error").path("code").asInt(0);
 
-    for (int intento = 1; intento <= 3; intento++) {
-        String response = client.send(req, HttpResponse.BodyHandlers.ofString()).body();
-        JsonNode root = objectMapper.readTree(response);
-        int code = root.path("error").path("code").asInt(0);
+            if (code == 503) {
+                log.warn("Gemini 503 - intento {}/3, reintentando en {}s...", intento, intento * 2);
+                Thread.sleep(intento * 2000L);
+                continue;
+            }
 
-        if (code == 503) {
-            log.warn("Gemini 503 - intento {}/3, reintentando en {}s...", intento, intento * 2);
-            Thread.sleep(intento * 2000L);
-            continue;
+            log.debug("Gemini response: {}", response);
+            return response;
         }
 
-        log.debug("Gemini response: {}", response);
-        return response;
+        return "{\"error\": {\"code\": 503, \"message\": \"Servicio no disponible tras 3 intentos\"}}";
     }
-
-    return "{\"error\": {\"code\": 503, \"message\": \"Servicio no disponible tras 3 intentos\"}}";
-}
 
     private String extraerTexto(JsonNode root) {
         try {
@@ -532,34 +546,18 @@ private String callGemini(String body) throws Exception {
     }
 
     private Map<String, Object> tool(String name, String description,
-                                      Map<String, Object> parameters) {
+                                     Map<String, Object> parameters) {
         return Map.of("name", name, "description", description, "parameters", parameters);
     }
 
     private Map<String, Object> props(String paramName, String type, String desc) {
         return Map.of(
-            "type", "object",
-            "properties", Map.of(paramName, Map.of("type", type, "description", desc))
+                "type", "object",
+                "properties", Map.of(paramName, Map.of("type", type, "description", desc))
         );
     }
 
     private String error(String mensaje) {
         return "{\"error\": \"" + mensaje + "\"}";
-    }
-
-    // ── Temporal: listar modelos disponibles ─────────────────────────────────
-
-    private void listarModelos() {
-        try {
-            HttpClient client = HttpClient.newHttpClient();
-            HttpRequest req = HttpRequest.newBuilder()
-                    .uri(URI.create("https://generativelanguage.googleapis.com/v1beta/models?key=" + geminiApiKey))
-                    .GET()
-                    .build();
-            String response = client.send(req, HttpResponse.BodyHandlers.ofString()).body();
-            log.info("Modelos disponibles: {}", response);
-        } catch (Exception e) {
-            log.error("Error listando modelos: {}", e.getMessage());
-        }
     }
 }

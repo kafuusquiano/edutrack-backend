@@ -1,5 +1,5 @@
 package com.edutrack.modules.solicitud.entity;
-// Entidad Solicitud (estudiante, empresa, convenio, estado)
+
 import com.edutrack.modules.convenio.entity.Convenio;
 import com.edutrack.modules.empresa.entity.Empresa;
 import com.edutrack.modules.usuario.entity.Usuario;
@@ -43,8 +43,10 @@ public class Solicitud {
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
+    @Builder.Default
     private EstadoSolicitud estado = EstadoSolicitud.PENDIENTE;
 
+    @Builder.Default
     private Boolean evaluada = false;
 
     @Column(updatable = false)

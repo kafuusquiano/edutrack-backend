@@ -1,5 +1,5 @@
 package com.edutrack.modules.empresa.entity;
-// Entidad Empresa (RUC, razón social, sector)
+
 import com.edutrack.modules.usuario.entity.Usuario;
 import jakarta.persistence.*;
 import lombok.*;
@@ -35,6 +35,7 @@ public class Empresa {
     private Usuario usuario;
 
     @Column(nullable = false)
+    @Builder.Default
     private Boolean activa = true;
 
     @Column(updatable = false)

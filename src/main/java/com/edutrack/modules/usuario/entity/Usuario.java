@@ -32,7 +32,7 @@ public class Usuario implements UserDetails {
     private String password;
 
     @Enumerated(EnumType.STRING)
-    private Rol rol;   // nullable para usuarios Google sin perfil completo
+    private Rol rol;  
 
     private String carrera;
     private String ciclo;
@@ -41,15 +41,19 @@ public class Usuario implements UserDetails {
     private String fotoPerfil;
 
     @Column(nullable = false)
+    @Builder.Default
     private Boolean activo = true;
 
     @Column(nullable = false)
+    @Builder.Default
     private Boolean emailVerificado = false;
 
     @Column(nullable = false)
+    @Builder.Default
     private Boolean dosFactores = false;
 
     @Column(nullable = false)
+    @Builder.Default
     private String proveedor = "LOCAL";   // LOCAL | GOOGLE
 
     @Column(updatable = false)
@@ -64,10 +68,10 @@ public class Usuario implements UserDetails {
         return List.of(new SimpleGrantedAuthority("ROLE_" + rol.name()));
     }
 
-    @Override public String getUsername()             { return email;  }
-    @Override public String getPassword()             { return password; }
-    @Override public boolean isAccountNonExpired()    { return true; }
-    @Override public boolean isAccountNonLocked()     { return true; }
-    @Override public boolean isCredentialsNonExpired(){ return true; }
-    @Override public boolean isEnabled()              { return activo; }
+    @Override public String getUsername()              { return email;    }
+    @Override public String getPassword()              { return password; }
+    @Override public boolean isAccountNonExpired()     { return true;     }
+    @Override public boolean isAccountNonLocked()      { return true;     }
+    @Override public boolean isCredentialsNonExpired() { return true;     }
+    @Override public boolean isEnabled()               { return activo;   }
 }

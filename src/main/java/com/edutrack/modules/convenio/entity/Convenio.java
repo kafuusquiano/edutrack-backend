@@ -1,5 +1,5 @@
 package com.edutrack.modules.convenio.entity;
-// Entidad Convenio (fechas, estado, empresa)
+
 import com.edutrack.modules.empresa.entity.Empresa;
 import jakarta.persistence.*;
 import lombok.*;
@@ -34,16 +34,18 @@ public class Convenio {
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
+    @Builder.Default
     private EstadoConvenio estado = EstadoConvenio.VIGENTE;
 
     @Column(updatable = false)
     private LocalDateTime creadoEn;
 
+    @Column(nullable = false)
+    @Builder.Default
+    private Boolean activo = true;
+
     @PrePersist
     protected void onCreate() {
         creadoEn = LocalDateTime.now();
     }
-
-    @Column(nullable = false)
-    private Boolean activo = true;
 }

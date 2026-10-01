@@ -1,5 +1,5 @@
 package com.edutrack.modules.notificacion.entity;
-// Entidad Notificacion (tipo, destinatario, leida, fecha)
+
 import com.edutrack.modules.usuario.entity.Usuario;
 import jakarta.persistence.*;
 import lombok.*;
@@ -28,8 +28,9 @@ public class Notificacion {
     @Column(nullable = false)
     private String mensaje;
 
-    private String tipo; // INFO, ALERTA, EXITO
+    private String tipo;
 
+    @Builder.Default
     private Boolean leida = false;
 
     @Column(updatable = false)
