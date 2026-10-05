@@ -71,6 +71,11 @@ Qué puede hacer cada rol se define en un solo lugar: `security/RolPermisos.java
 Las invitaciones envían un código por correo (48 h, un solo uso); la cuenta se activa en `/activar-cuenta`
 del frontend (`FRONTEND_URL`).
 
+## Verificación
+Suites que comprueban contra la API real el aislamiento entre instituciones, los permisos por rol,
+la forma de las respuestas y los flujos de supervisores y administradores (152 comprobaciones):
+`python verificacion/verificar.py`. Instrucciones en [verificacion/README.md](verificacion/README.md).
+
 ## Documentación API
 Una vez corriendo: http://localhost:8080/swagger-ui.html
 

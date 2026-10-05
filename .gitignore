@@ -9,3 +9,6 @@ target/
 .idea/
 *.iml
 .DS_Store
+
+# Python (verificacion/)
+__pycache__/
