@@ -62,6 +62,12 @@ public class DataSeeder implements CommandLineRunner {
 
     @Override
     public void run(String... args) {
+        // Con Flyway la BD persiste entre arranques: solo sembrar si está vacía
+        if (usuarioRepo.count() > 0) {
+            log.info("Datos de prueba ya cargados, se omite el seeder");
+            return;
+        }
+
         log.info("======================================");
         log.info("  EduTrack — cargando datos de prueba");
         log.info("======================================");
