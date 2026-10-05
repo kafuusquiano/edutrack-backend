@@ -1,0 +1,79 @@
+package com.edutrack.modules.auth.service;
+// Alta de cuentas por invitación: la cuenta queda inactiva hasta que la persona elige su contraseña
+import com.edutrack.common.exception.BadRequestException;
+import com.edutrack.common.service.EmailService;
+import com.edutrack.modules.empresa.entity.Empresa;
+import com.edutrack.modules.usuario.entity.CodigoVerificacion;
+import com.edutrack.modules.usuario.entity.Rol;
+import com.edutrack.modules.usuario.entity.Usuario;
+import com.edutrack.modules.usuario.repository.CodigoVerificacionRepository;
+import com.edutrack.modules.usuario.repository.UsuarioRepository;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+
+import java.security.SecureRandom;
+import java.time.LocalDateTime;
+import java.util.UUID;
+
+@Service
+@RequiredArgsConstructor
+@Slf4j
+public class InvitacionService {
+
+    public static final String TIPO_INVITACION = "INVITACION";
+    private static final int HORAS_VALIDEZ = 48;
+
+    private final UsuarioRepository            usuarioRepository;
+    private final CodigoVerificacionRepository codigoRepo;
+    private final PasswordEncoder              passwordEncoder;
+    private final EmailService                 emailService;
+
+    /**
+     * Crea la cuenta (inactiva, en la institución de quien invita) y envía el código por correo.
+     * Se llama dentro de una petición autenticada: Hibernate asigna la institución del invitador.
+     */
+    public Usuario invitar(String nombre, String email, Rol rol, Empresa empresa, String invitadoPor) {
+        String emailNormalizado = email.trim().toLowerCase();
+        Usuario usuario = Usuario.builder()
+                .nombre(nombre.trim())
+                .email(emailNormalizado)
+                // Contraseña aleatoria inutilizable hasta que la persona active la cuenta
+                .password(passwordEncoder.encode(UUID.randomUUID().toString()))
+                .rol(rol)
+                .empresa(empresa)
+                .activo(false)
+                .emailVerificado(false)
+                .dosFactores(false)
+                .proveedor("LOCAL")
+                .build();
+        try {
+            // saveAndFlush: el email es único en toda la plataforma (también en otras instituciones,
+            // que esta sesión no ve), así que el duplicado se detecta por la restricción de la BD
+            usuario = usuarioRepository.saveAndFlush(usuario);
+        } catch (DataIntegrityViolationException e) {
+            throw new BadRequestException("Ya existe una cuenta con ese correo");
+        }
+
+        codigoRepo.invalidarCodigos(emailNormalizado, TIPO_INVITACION);
+        String codigo = String.format("%06d", new SecureRandom().nextInt(1_000_000));
+        codigoRepo.save(CodigoVerificacion.builder()
+                .email(emailNormalizado).codigo(codigo).tipo(TIPO_INVITACION)
+                .usado(false).expiraEn(LocalDateTime.now().plusHours(HORAS_VALIDEZ)).build());
+
+        try {
+            emailService.enviarInvitacion(emailNormalizado, usuario.getNombre(), codigo, rol, invitadoPor);
+        } catch (Exception e) {
+            log.warn("No se pudo enviar la invitación a {}: {}", emailNormalizado, e.getMessage());
+        }
+        log.info("Invitación {} creada para {} por {}", rol, emailNormalizado, invitadoPor);
+        return usuario;
+    }
+
+    /** Una cuenta invitada que todavía no se activó (nunca eligió contraseña). */
+    public static boolean esPendiente(Usuario u) {
+        return !Boolean.TRUE.equals(u.getEmailVerificado()) && !Boolean.TRUE.equals(u.getActivo());
+    }
+}

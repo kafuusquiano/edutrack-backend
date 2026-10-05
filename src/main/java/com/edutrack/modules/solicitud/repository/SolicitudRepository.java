@@ -8,6 +8,7 @@ import java.util.List;
 public interface SolicitudRepository extends JpaRepository<Solicitud, Long> {
     List<Solicitud> findByEstudianteId(Long estudianteId);
     List<Solicitud> findByEmpresaId(Long empresaId);
+    List<Solicitud> findBySupervisorId(Long supervisorId);
     List<Solicitud> findByEstado(EstadoSolicitud estado);
     long countByEstado(EstadoSolicitud estado);
 }

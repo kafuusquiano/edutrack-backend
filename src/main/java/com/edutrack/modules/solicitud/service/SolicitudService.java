@@ -43,13 +43,13 @@ public class SolicitudService {
 
     public List<SolicitudDTO> getAll() {
         // También lo invoca EduBot directamente: se valida aquí además de en el controller
-        if (!controlAcceso.esRol(Rol.COORDINADOR)) {
-            throw new UnauthorizedException("Solo el coordinador puede ver todas las solicitudes");
+        if (!controlAcceso.esCoordinacion()) {
+            throw new UnauthorizedException("Solo la coordinación puede ver todas las solicitudes");
         }
         return solicitudRepository.findAll().stream().map(this::toDTO).collect(Collectors.toList());
     }
 
-    /** Solicitudes del usuario según su rol: estudiante = las suyas, empresa = las de su empresa. */
+    /** Según el rol: estudiante = las suyas, empresa = las de su empresa, supervisor = las asignadas. */
     public List<SolicitudDTO> getMisSolicitudes(String email) {
         Usuario u = usuarioRepository.findByEmail(email)
                 .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado"));
@@ -57,16 +57,19 @@ public class SolicitudService {
             case ESTUDIANTE  -> solicitudRepository.findByEstudianteId(u.getId())
                     .stream().map(this::toDTO).collect(Collectors.toList());
             case EMPRESA     -> getByEmpresa(email);
-            case COORDINADOR -> getAll();
+            case SUPERVISOR_EMPRESA -> solicitudRepository.findBySupervisorId(u.getId())
+                    .stream().map(this::toDTO).collect(Collectors.toList());
+            case COORDINADOR, ADMIN_INSTITUCION -> getAll();
         };
     }
 
     public List<SolicitudDTO> getByEmpresa(String email) {
         Usuario u = usuarioRepository.findByEmail(email)
                 .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado"));
-        var empresa = empresaRepository.findByUsuarioId(u.getId())
-                .orElseThrow(() -> new ResourceNotFoundException("Empresa no encontrada"));
-        return solicitudRepository.findByEmpresaId(empresa.getId())
+        if (u.getEmpresa() == null) {
+            throw new ResourceNotFoundException("Empresa no encontrada");
+        }
+        return solicitudRepository.findByEmpresaId(u.getEmpresa().getId())
                 .stream().map(this::toDTO).collect(Collectors.toList());
     }
 
@@ -98,6 +101,7 @@ public class SolicitudService {
      * Transiciones permitidas por rol:
      *   COORDINADOR: PENDIENTE → APROBADA | RECHAZADA;  APROBADA | EN_CURSO → CANCELADA
      *   EMPRESA (la de la solicitud): APROBADA → EN_CURSO | RECHAZADA;  EN_CURSO → FINALIZADA
+     *   SUPERVISOR_EMPRESA (asignado): APROBADA → EN_CURSO;  EN_CURSO → FINALIZADA
      * FINALIZADA exige las horas requeridas de la institución; el cierre anticipado es CANCELADA.
      */
     public SolicitudDTO updateEstado(Long id, Map<String, String> body, String email) {
@@ -114,7 +118,7 @@ public class SolicitudService {
 
         Usuario u = controlAcceso.actual();
         boolean permitida = switch (u.getRol()) {
-            case COORDINADOR ->
+            case COORDINADOR, ADMIN_INSTITUCION ->
                     (actual == EstadoSolicitud.PENDIENTE
                             && (nuevoEstado == EstadoSolicitud.APROBADA || nuevoEstado == EstadoSolicitud.RECHAZADA))
                     || ((actual == EstadoSolicitud.APROBADA || actual == EstadoSolicitud.EN_CURSO)
@@ -123,6 +127,11 @@ public class SolicitudService {
                 controlAcceso.verificarEmpresaDe(solicitud);
                 yield (actual == EstadoSolicitud.APROBADA
                             && (nuevoEstado == EstadoSolicitud.EN_CURSO || nuevoEstado == EstadoSolicitud.RECHAZADA))
+                        || (actual == EstadoSolicitud.EN_CURSO && nuevoEstado == EstadoSolicitud.FINALIZADA);
+            }
+            case SUPERVISOR_EMPRESA -> {
+                controlAcceso.verificarParteEmpresaDe(solicitud);
+                yield (actual == EstadoSolicitud.APROBADA && nuevoEstado == EstadoSolicitud.EN_CURSO)
                         || (actual == EstadoSolicitud.EN_CURSO && nuevoEstado == EstadoSolicitud.FINALIZADA);
             }
             case ESTUDIANTE -> throw new UnauthorizedException("Los estudiantes no pueden cambiar el estado");
@@ -148,6 +157,31 @@ public class SolicitudService {
         return toDTO(saved);
     }
 
+    /**
+     * La empresa asigna (o quita, con supervisorId null) el supervisor de una de sus prácticas.
+     * El supervisor debe ser un SUPERVISOR_EMPRESA activo de la misma empresa.
+     */
+    public SolicitudDTO asignarSupervisor(Long id, Long supervisorId) {
+        Solicitud solicitud = solicitudRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Solicitud no encontrada"));
+        controlAcceso.verificarEmpresaDe(solicitud);
+
+        Usuario supervisor = null;
+        if (supervisorId != null) {
+            supervisor = usuarioRepository.findById(supervisorId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Supervisor no encontrado"));
+            boolean valido = supervisor.getRol() == Rol.SUPERVISOR_EMPRESA
+                    && Boolean.TRUE.equals(supervisor.getActivo())
+                    && supervisor.getEmpresa() != null
+                    && supervisor.getEmpresa().getId().equals(solicitud.getEmpresa().getId());
+            if (!valido) {
+                throw new BadRequestException("El supervisor debe ser un usuario activo de tu empresa");
+            }
+        }
+        solicitud.setSupervisor(supervisor);
+        return toDTO(solicitudRepository.save(solicitud));
+    }
+
     private SolicitudDTO toDTO(Solicitud s) {
         // "evaluada" y el puntaje se refieren a la evaluación de quien consulta:
         // el estudiante ve la suya sobre la empresa; la empresa, la suya sobre el practicante
@@ -155,7 +189,7 @@ public class SolicitudService {
         Double puntajePromedio = null;
         TipoEvaluacion propia = switch (controlAcceso.rolActualONull()) {
             case ESTUDIANTE -> TipoEvaluacion.ESTUDIANTE_A_EMPRESA;
-            case EMPRESA    -> TipoEvaluacion.EMPRESA_A_ESTUDIANTE;
+            case EMPRESA, SUPERVISOR_EMPRESA -> TipoEvaluacion.EMPRESA_A_ESTUDIANTE;
             case null, default -> null;
         };
         if (propia != null && s.getEstado() == EstadoSolicitud.FINALIZADA) {
@@ -177,6 +211,10 @@ public class SolicitudService {
                         .nombre(s.getEstudiante().getNombre())
                         .email(s.getEstudiante().getEmail())
                         .carrera(s.getEstudiante().getCarrera())
+                        .build())
+                .supervisor(s.getSupervisor() == null ? null : SolicitudDTO.SupervisorInfo.builder()
+                        .id(s.getSupervisor().getId())
+                        .nombre(s.getSupervisor().getNombre())
                         .build())
                 .empresa(s.getEmpresa() == null ? null : SolicitudDTO.EmpresaInfo.builder()
                         .id(s.getEmpresa().getId())

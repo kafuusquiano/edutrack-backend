@@ -1,6 +1,7 @@
 package com.edutrack.modules.usuario.entity;
 
 import com.edutrack.common.tenant.TenantEntity;
+import com.edutrack.modules.empresa.entity.Empresa;
 import com.edutrack.security.RolPermisos;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
@@ -45,6 +46,11 @@ public class Usuario extends TenantEntity implements UserDetails {
     private String ruc;
     private String sector;
     private String fotoPerfil;
+
+    // Empresa a la que pertenece (roles EMPRESA y SUPERVISOR_EMPRESA)
+    @ManyToOne
+    @JoinColumn(name = "empresa_id")
+    private Empresa empresa;
 
     @Column(nullable = false)
     @Builder.Default

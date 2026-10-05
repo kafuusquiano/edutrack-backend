@@ -36,13 +36,19 @@ public class ControlAcceso {
         return actual().getRol() == rol;
     }
 
+    public boolean esCoordinacion() {
+        Rol rol = actual().getRol();
+        return rol != null && rol.esCoordinacion();
+    }
+
     /** Lectura de una solicitud y sus horas, documentos y evaluaciones. */
     public void verificarLectura(Solicitud s) {
         Usuario u = actual();
         boolean permitido = switch (u.getRol()) {
-            case COORDINADOR -> true;
-            case ESTUDIANTE  -> esEstudianteDe(u, s);
-            case EMPRESA     -> esEmpresaDe(u, s);
+            case COORDINADOR, ADMIN_INSTITUCION -> true;
+            case ESTUDIANTE         -> esEstudianteDe(u, s);
+            case EMPRESA            -> esAdminEmpresaDe(u, s);
+            case SUPERVISOR_EMPRESA -> esSupervisorDe(u, s);
         };
         if (!permitido) throw new UnauthorizedException("No tienes acceso a esta solicitud");
     }
@@ -54,10 +60,18 @@ public class ControlAcceso {
         }
     }
 
-    /** Solo la empresa de la solicitud. */
+    /** Solo el administrador de la empresa de la solicitud (rechazar, asignar supervisor). */
     public void verificarEmpresaDe(Solicitud s) {
-        if (!esEmpresaDe(actual(), s)) {
+        if (!esAdminEmpresaDe(actual(), s)) {
             throw new UnauthorizedException("Solo la empresa de esta práctica puede hacerlo");
+        }
+    }
+
+    /** Administrador de la empresa o supervisor asignado (iniciar, finalizar, evaluar). */
+    public void verificarParteEmpresaDe(Solicitud s) {
+        Usuario u = actual();
+        if (!esAdminEmpresaDe(u, s) && !esSupervisorDe(u, s)) {
+            throw new UnauthorizedException("Solo la empresa o el supervisor asignado pueden hacerlo");
         }
     }
 
@@ -67,10 +81,10 @@ public class ControlAcceso {
         }
     }
 
+    /** ¿El usuario actual pertenece a esta empresa (administrador o supervisor)? */
     public boolean esUsuarioDeEmpresa(Empresa empresa) {
         Usuario u = actual();
-        return empresa != null && empresa.getUsuario() != null
-                && empresa.getUsuario().getId().equals(u.getId());
+        return empresa != null && u.getEmpresa() != null && u.getEmpresa().getId().equals(empresa.getId());
     }
 
     private boolean esEstudianteDe(Usuario u, Solicitud s) {
@@ -78,8 +92,13 @@ public class ControlAcceso {
                 && s.getEstudiante().getId().equals(u.getId());
     }
 
-    private boolean esEmpresaDe(Usuario u, Solicitud s) {
-        return u.getRol() == Rol.EMPRESA && s.getEmpresa() != null && s.getEmpresa().getUsuario() != null
-                && s.getEmpresa().getUsuario().getId().equals(u.getId());
+    private boolean esAdminEmpresaDe(Usuario u, Solicitud s) {
+        return u.getRol() == Rol.EMPRESA && u.getEmpresa() != null && s.getEmpresa() != null
+                && s.getEmpresa().getId().equals(u.getEmpresa().getId());
+    }
+
+    private boolean esSupervisorDe(Usuario u, Solicitud s) {
+        return u.getRol() == Rol.SUPERVISOR_EMPRESA && s.getSupervisor() != null
+                && s.getSupervisor().getId().equals(u.getId());
     }
 }

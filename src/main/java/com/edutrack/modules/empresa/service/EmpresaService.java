@@ -1,6 +1,12 @@
 package com.edutrack.modules.empresa.service;
 // Lógica de negocio de empresas
 import com.edutrack.common.exception.BadRequestException;
+import com.edutrack.modules.usuario.repository.UsuarioRepository;
+import com.edutrack.modules.usuario.entity.Usuario;
+import com.edutrack.modules.usuario.entity.Rol;
+import com.edutrack.modules.empresa.dto.MiembroEmpresaDTO;
+import com.edutrack.modules.auth.service.InvitacionService;
+import com.edutrack.modules.auth.dto.InvitacionRequestDTO;
 import com.edutrack.common.exception.ResourceNotFoundException;
 import com.edutrack.modules.empresa.dto.EmpresaDTO;
 import com.edutrack.modules.empresa.dto.EmpresaRequestDTO;
@@ -16,6 +22,8 @@ import java.util.List;
 public class EmpresaService {
 
     private final EmpresaRepository empresaRepository;
+    private final UsuarioRepository usuarioRepository;
+    private final InvitacionService invitacionService;
 
     public List<EmpresaDTO> getAll() {
         return empresaRepository.findByActivaTrue().stream().map(EmpresaDTO::de).toList();
@@ -65,6 +73,35 @@ public class EmpresaService {
         return EmpresaDTO.de(empresaRepository.save(empresa));
     }
 
+    // ─── Supervisores de la empresa ───────────────────────────────────────────
+
+    public List<MiembroEmpresaDTO> getSupervisores(Long usuarioId) {
+        Empresa empresa = getEntidadDeUsuario(usuarioId);
+        return usuarioRepository.findByEmpresaIdAndRol(empresa.getId(), Rol.SUPERVISOR_EMPRESA)
+                .stream().map(MiembroEmpresaDTO::de).toList();
+    }
+
+    public MiembroEmpresaDTO invitarSupervisor(Long usuarioId, InvitacionRequestDTO datos) {
+        Empresa empresa = getEntidadDeUsuario(usuarioId);
+        Usuario supervisor = invitacionService.invitar(
+                datos.getNombre(), datos.getEmail(), Rol.SUPERVISOR_EMPRESA, empresa, empresa.getNombre());
+        return MiembroEmpresaDTO.de(supervisor);
+    }
+
+    /** Activa o desactiva a un supervisor de la propia empresa (un invitado pendiente no se puede activar así). */
+    public MiembroEmpresaDTO toggleSupervisor(Long usuarioId, Long supervisorId) {
+        Empresa empresa = getEntidadDeUsuario(usuarioId);
+        Usuario supervisor = usuarioRepository.findById(supervisorId)
+                .filter(u -> u.getRol() == Rol.SUPERVISOR_EMPRESA && u.getEmpresa() != null
+                        && u.getEmpresa().getId().equals(empresa.getId()))
+                .orElseThrow(() -> new ResourceNotFoundException("Supervisor no encontrado en tu empresa"));
+        if (InvitacionService.esPendiente(supervisor)) {
+            throw new BadRequestException("El supervisor aún no activó su cuenta desde la invitación");
+        }
+        supervisor.setActivo(!supervisor.getActivo());
+        return MiembroEmpresaDTO.de(usuarioRepository.save(supervisor));
+    }
+
     public void delete(Long id) {
         Empresa empresa = getEntidad(id);
         empresa.setActiva(false);
@@ -77,7 +114,10 @@ public class EmpresaService {
     }
 
     private Empresa getEntidadDeUsuario(Long usuarioId) {
-        return empresaRepository.findByUsuarioId(usuarioId)
-                .orElseThrow(() -> new ResourceNotFoundException("Empresa no encontrada para este usuario"));
+        Empresa empresa = usuarioRepository.findById(usuarioId)
+                .map(Usuario::getEmpresa)
+                .orElse(null);
+        if (empresa == null) throw new ResourceNotFoundException("Empresa no encontrada para este usuario");
+        return empresa;
     }
 }

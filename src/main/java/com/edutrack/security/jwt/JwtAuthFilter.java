@@ -56,6 +56,8 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         } catch (UsernameNotFoundException e) {
             return;
         }
+        // Cuenta desactivada: pierde el acceso al instante aunque su token siga vigente
+        if (!userDetails.isEnabled()) return;
         UsernamePasswordAuthenticationToken auth =
                 new UsernamePasswordAuthenticationToken(userDetails, null, userDetails.getAuthorities());
         auth.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));

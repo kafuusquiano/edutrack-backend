@@ -11,14 +11,20 @@ import static com.edutrack.security.Permiso.*;
 // Único lugar donde se decide qué puede hacer cada rol
 public final class RolPermisos {
 
+    private static final Set<Permiso> COORDINACION = EnumSet.of(
+            SOLICITUD_VER_TODAS, SOLICITUD_CAMBIAR_ESTADO, CONVENIO_GESTIONAR,
+            EMPRESA_GESTIONAR, USUARIO_LISTAR, REPORTE_VER, AUDITORIA_VER);
+
     private static final Map<Rol, Set<Permiso>> PERMISOS = Map.of(
             Rol.ESTUDIANTE, EnumSet.of(
                     SOLICITUD_CREAR, HORAS_REGISTRAR, DOCUMENTO_SUBIR, EVALUACION_CREAR),
             Rol.EMPRESA, EnumSet.of(
                     SOLICITUD_CAMBIAR_ESTADO, EVALUACION_CREAR, EMPRESA_PROPIA),
-            Rol.COORDINADOR, EnumSet.of(
-                    SOLICITUD_VER_TODAS, SOLICITUD_CAMBIAR_ESTADO, CONVENIO_GESTIONAR,
-                    EMPRESA_GESTIONAR, USUARIO_LISTAR, REPORTE_VER, AUDITORIA_VER)
+            // Solo actúa sobre las prácticas asignadas (lo verifica ControlAcceso)
+            Rol.SUPERVISOR_EMPRESA, EnumSet.of(
+                    SOLICITUD_CAMBIAR_ESTADO, EVALUACION_CREAR),
+            Rol.COORDINADOR, COORDINACION,
+            Rol.ADMIN_INSTITUCION, COORDINACION
     );
 
     private RolPermisos() {}

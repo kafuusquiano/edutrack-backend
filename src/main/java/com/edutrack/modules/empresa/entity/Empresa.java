@@ -1,6 +1,5 @@
 package com.edutrack.modules.empresa.entity;
 
-import com.edutrack.modules.usuario.entity.Usuario;
 import com.edutrack.common.tenant.TenantEntity;
 import jakarta.persistence.*;
 import lombok.*;
@@ -30,10 +29,6 @@ public class Empresa extends TenantEntity {
     private String telefono;
     private String contactoNombre;
     private String contactoEmail;
-
-    @OneToOne
-    @JoinColumn(name = "usuario_id")
-    private Usuario usuario;
 
     @Column(nullable = false)
     @Builder.Default

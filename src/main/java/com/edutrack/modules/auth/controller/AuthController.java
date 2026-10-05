@@ -102,4 +102,12 @@ public class AuthController {
         authService.confirmarRecuperacion(req);
         return ResponseEntity.ok(ApiResponse.ok("Contraseña restablecida", null));
     }
+
+    // ── Activar cuenta invitada (supervisores, coordinadores) ──────────────────
+
+    @PostMapping("/activar-invitacion")
+    public ResponseEntity<ApiResponse<AuthResponse>> activarInvitacion(
+            @Valid @RequestBody ActivarInvitacionRequest req) {
+        return ResponseEntity.ok(ApiResponse.ok("Cuenta activada", authService.activarInvitacion(req)));
+    }
 }

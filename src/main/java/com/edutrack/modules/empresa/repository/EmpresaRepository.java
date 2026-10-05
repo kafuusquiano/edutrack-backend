@@ -6,7 +6,6 @@ import java.util.List;
 import java.util.Optional;
 
 public interface EmpresaRepository extends JpaRepository<Empresa, Long> {
-    Optional<Empresa> findByUsuarioId(Long usuarioId);
     List<Empresa> findByActivaTrue();
     boolean existsByRuc(String ruc);
 }

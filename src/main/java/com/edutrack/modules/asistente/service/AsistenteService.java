@@ -324,7 +324,7 @@ public class AsistenteService {
                     if (!Boolean.TRUE.equals(config.getPuedeVerUsuarios()))
                         yield error("permiso denegado");
                     // Datos personales de terceros: solo el coordinador (el permiso de EduBot lo edita el propio usuario)
-                    if (usuario.getRol() != Rol.COORDINADOR)
+                    if (usuario.getRol() == null || !usuario.getRol().esCoordinacion())
                         yield error("permiso denegado: solo la coordinación puede consultar estudiantes");
                     // Solo campos seguros: nunca enviar la entidad completa (incluye password)
                     List<Map<String, Object>> estudiantes = new ArrayList<>();

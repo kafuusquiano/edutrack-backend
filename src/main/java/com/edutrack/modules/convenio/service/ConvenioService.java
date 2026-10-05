@@ -26,14 +26,13 @@ public class ConvenioService {
     private final EmpresaRepository  empresaRepository;
     private final ControlAcceso      controlAcceso;
 
-    /** Coordinador: todos. Empresa: los suyos. Estudiante: solo activos (para elegir al postular). */
+    /** Coordinación: todos. Empresa y sus supervisores: los de la empresa. Estudiante: solo activos. */
     public List<ConvenioDTO> getAll() {
         Usuario u = controlAcceso.actual();
         List<Convenio> convenios = switch (u.getRol()) {
-            case COORDINADOR -> convenioRepository.findAll();
-            case EMPRESA     -> empresaRepository.findByUsuarioId(u.getId())
-                    .map(e -> convenioRepository.findByEmpresaId(e.getId()))
-                    .orElse(List.of());
+            case COORDINADOR, ADMIN_INSTITUCION -> convenioRepository.findAll();
+            case EMPRESA, SUPERVISOR_EMPRESA -> u.getEmpresa() == null ? List.of()
+                    : convenioRepository.findByEmpresaId(u.getEmpresa().getId());
             case ESTUDIANTE  -> convenioRepository.findByActivoTrue();
         };
         return convenios.stream().map(ConvenioDTO::de).toList();
@@ -95,8 +94,8 @@ public class ConvenioService {
         Convenio convenio = convenioRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Convenio no encontrado"));
         boolean visible = switch (controlAcceso.actual().getRol()) {
-            case COORDINADOR -> true;
-            case EMPRESA     -> controlAcceso.esUsuarioDeEmpresa(convenio.getEmpresa());
+            case COORDINADOR, ADMIN_INSTITUCION -> true;
+            case EMPRESA, SUPERVISOR_EMPRESA -> controlAcceso.esUsuarioDeEmpresa(convenio.getEmpresa());
             case ESTUDIANTE  -> Boolean.TRUE.equals(convenio.getActivo());
         };
         if (!visible) throw new UnauthorizedException("No tienes acceso a este convenio");

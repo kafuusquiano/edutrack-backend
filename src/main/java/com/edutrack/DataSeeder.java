@@ -175,7 +175,6 @@ public class DataSeeder implements CommandLineRunner {
                 .telefono("01-4567890")
                 .contactoNombre("Roberto Silva")
                 .contactoEmail("rsilva@techsolutions.pe")
-                .usuario(usuarioEmp1)
                 .activa(true)
                 .build());
 
@@ -187,9 +186,14 @@ public class DataSeeder implements CommandLineRunner {
                 .telefono("01-6543210")
                 .contactoNombre("María Paredes")
                 .contactoEmail("mparedes@innovatek.pe")
-                .usuario(usuarioEmp2)
                 .activa(true)
                 .build());
+
+        // Cada usuario EMPRESA administra su empresa
+        usuarioEmp1.setEmpresa(emp1);
+        usuarioEmp2.setEmpresa(emp2);
+        usuarioRepo.save(usuarioEmp1);
+        usuarioRepo.save(usuarioEmp2);
 
         log.info("✓ Empresas creadas (2)");
 

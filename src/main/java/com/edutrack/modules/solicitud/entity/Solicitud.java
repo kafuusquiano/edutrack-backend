@@ -34,6 +34,11 @@ public class Solicitud extends TenantEntity {
     @JoinColumn(name = "convenio_id")
     private Convenio convenio;
 
+    // Supervisor de la empresa asignado a la práctica (opcional)
+    @ManyToOne
+    @JoinColumn(name = "supervisor_id")
+    private Usuario supervisor;
+
     @Column(nullable = false)
     private LocalDate fechaInicio;
 

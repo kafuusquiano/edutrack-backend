@@ -1,6 +1,10 @@
 package com.edutrack.common.service;
 
 import jakarta.mail.MessagingException;
+import java.nio.charset.StandardCharsets;
+import java.net.URLEncoder;
+import org.springframework.beans.factory.annotation.Value;
+import com.edutrack.modules.usuario.entity.Rol;
 import jakarta.mail.internet.MimeMessage;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -21,6 +25,10 @@ public class EmailService {
 
     private static final String FROM_EMAIL = "kafuusquiano@gmail.com";
     private static final String FROM_NAME  = "EduTrack";
+    // Base del frontend para los enlaces de los correos (ej. activar cuenta)
+    @Value("${app.frontend-url:http://localhost:5173}")
+    private String frontendUrl;
+
     private static final String LOGO_SRC   = "https://res.cloudinary.com/myvnwjeu/image/upload/v1788588676/logo-edutrack.png";
 
     // ══════════════════════════════════════════════════════════════════
@@ -251,6 +259,37 @@ public class EmailService {
                    cuerpo,
                    "<p style='margin:0;color:#9ca3af;font-size:12px;'>Contacte al coordinador académico para gestionar la renovación.</p>",
                    buildAlerta("⏰ Acción requerida", "Si no se renueva el convenio, los practicantes activos podrían verse afectados.", "#fef3c7", "#f59e0b")
+               ));
+    }
+
+    public void enviarInvitacion(String destinatario, String nombre, String codigo,
+                                 Rol rol, String invitadoPor) {
+        String rolLabel = switch (rol) {
+            case SUPERVISOR_EMPRESA -> "supervisor de prácticas";
+            case COORDINADOR        -> "coordinador";
+            case ADMIN_INSTITUCION  -> "administrador de la institución";
+            default                 -> rol.name().toLowerCase();
+        };
+        String enlace = frontendUrl + "/activar-cuenta?email="
+                + URLEncoder.encode(destinatario, StandardCharsets.UTF_8);
+        String boton = """
+            <div style='text-align:center;margin:8px 0 4px;'>
+              <a href='%s' style='display:inline-block;background:#1a56db;color:#ffffff;text-decoration:none;
+                                  font-weight:600;font-size:14px;padding:12px 28px;border-radius:10px;'>
+                Activar mi cuenta
+              </a>
+            </div>
+            """.formatted(enlace);
+        enviar(destinatario,
+               "Te invitaron a EduTrack",
+               buildEmail(
+                   "Hola " + nombre + ", te invitaron a EduTrack",
+                   "<strong>" + invitadoPor + "</strong> te dio acceso como <strong>" + rolLabel
+                       + "</strong>. Para activar tu cuenta, usa este código y elige tu contraseña.",
+                   buildCodigo(codigo, "#1a56db", "#eff6ff", "#bfdbfe") + boton,
+                   "<p style='margin:0 0 8px;color:#6b7280;font-size:13px;'>⏱ La invitación expira en <strong>48 horas</strong>.</p>" +
+                   "<p style='margin:0;color:#9ca3af;font-size:12px;'>Si no esperabas esta invitación, puedes ignorar este correo.</p>",
+                   null
                ));
     }
 

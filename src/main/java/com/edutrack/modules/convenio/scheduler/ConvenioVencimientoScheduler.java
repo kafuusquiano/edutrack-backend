@@ -93,9 +93,10 @@ public class ConvenioVencimientoScheduler {
                 // Notificar a la empresa
                 String emailContacto = c.getEmpresa().getContactoEmail();
                 if (emailContacto != null && !emailContacto.isEmpty()) {
-                    Long empresaUsuarioId = c.getEmpresa().getUsuario() != null
-                        ? c.getEmpresa().getUsuario().getId()
-                        : null;
+                    // La notificación en plataforma va al administrador de la empresa
+                    Long empresaUsuarioId = usuarioRepository
+                        .findByEmpresaIdAndRol(c.getEmpresa().getId(), Rol.EMPRESA)
+                        .stream().findFirst().map(u -> u.getId()).orElse(null);
 
                     notificacionService.notificarConvenioVencimiento(
                         emailContacto,

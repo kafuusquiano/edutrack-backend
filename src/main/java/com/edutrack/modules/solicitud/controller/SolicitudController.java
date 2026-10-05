@@ -1,6 +1,7 @@
 package com.edutrack.modules.solicitud.controller;
 // Endpoints del flujo de solicitud de prácticas
 import com.edutrack.common.response.ApiResponse;
+import com.edutrack.modules.solicitud.dto.AsignarSupervisorDTO;
 import org.springframework.security.access.prepost.PreAuthorize;
 import com.edutrack.modules.solicitud.dto.SolicitudDTO;
 import com.edutrack.modules.solicitud.dto.SolicitudRequestDTO;
@@ -48,5 +49,14 @@ public class SolicitudController {
             @RequestBody Map<String, String> body,
             @AuthenticationPrincipal UserDetails u) {
         return ResponseEntity.ok(ApiResponse.ok(solicitudService.updateEstado(id, body, u.getUsername())));
+    }
+
+    @PreAuthorize("hasAuthority('EMPRESA_PROPIA')")
+    @PatchMapping("/{id}/supervisor")
+    public ResponseEntity<ApiResponse<SolicitudDTO>> asignarSupervisor(
+            @PathVariable Long id,
+            @RequestBody AsignarSupervisorDTO dto) {
+        return ResponseEntity.ok(ApiResponse.ok("Supervisor asignado",
+                solicitudService.asignarSupervisor(id, dto.getSupervisorId())));
     }
 }

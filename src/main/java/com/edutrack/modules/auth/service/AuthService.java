@@ -67,6 +67,10 @@ public class AuthService {
         boolean passwordOk = passwordEncoder.matches(request.getPassword(), usuario.getPassword());
         if (!passwordOk) throw new BadRequestException("Credenciales incorrectas");
 
+        if (!Boolean.TRUE.equals(usuario.getActivo())) {
+            throw new BadRequestException("Tu cuenta está desactivada. Contacta a tu institución o empresa.");
+        }
+
         if (!Boolean.TRUE.equals(institucionService.getById(usuario.getInstitucionId()).getActiva())) {
             throw new BadRequestException("La institución no está activa");
         }
@@ -163,11 +167,12 @@ public class AuthService {
                     .nombre(request.getNombre())
                     .ruc(request.getRuc())
                     .sector(request.getSector())
-                    .usuario(usuario)
                     .activa(true)
                     .build();
             empresa.setInstitucionId(institucion.getId());
-            empresaRepository.save(empresa);
+            // Quien registra la empresa queda como su administrador
+            usuario.setEmpresa(empresaRepository.save(empresa));
+            usuarioRepository.save(usuario);
         }
 
         // Enviar código de verificación de email
@@ -309,16 +314,50 @@ public class AuthService {
                     .nombre(usuario.getNombre())
                     .ruc(request.getRuc())
                     .sector(request.getSector())
-                    .usuario(usuario)
                     .activa(true)
                     .build();
             empresa.setInstitucionId(usuario.getInstitucionId());
-            empresaRepository.save(empresa);
+            usuario.setEmpresa(empresaRepository.save(empresa));
+            usuarioRepository.save(usuario);
         }
 
         enviarBienvenidaAsync(usuario.getEmail(), usuario.getNombre(),
                               usuario.getRol().name());
 
+        String token = jwtUtils.generateToken(usuario.getEmail(), usuario.getInstitucionId());
+        return buildResponse(token, usuario);
+    }
+
+    // ─── Activar cuenta invitada ──────────────────────────────────────────────
+
+    @Transactional
+    public AuthResponse activarInvitacion(ActivarInvitacionRequest req) {
+        String email = req.getEmail().trim().toLowerCase();
+        CodigoVerificacion cv = codigoRepo
+                .findTopByEmailAndTipoAndUsadoFalseOrderByIdDesc(email, InvitacionService.TIPO_INVITACION)
+                .orElseThrow(() -> new BadRequestException("No hay una invitación pendiente para este correo"));
+        if (LocalDateTime.now().isAfter(cv.getExpiraEn())) {
+            throw new BadRequestException("La invitación expiró. Pide que te inviten de nuevo.");
+        }
+        if (!cv.getCodigo().equals(req.getCodigo().trim())) {
+            throw new BadRequestException("Código incorrecto");
+        }
+
+        Usuario usuario = usuarioRepository.findByEmail(email)
+                .orElseThrow(() -> new BadRequestException("Usuario no encontrado"));
+        if (!InvitacionService.esPendiente(usuario)) {
+            throw new BadRequestException("Esta cuenta ya fue activada");
+        }
+
+        cv.setUsado(true);
+        codigoRepo.save(cv);
+        usuario.setPassword(passwordEncoder.encode(req.getPassword()));
+        usuario.setActivo(true);
+        usuario.setEmailVerificado(true);
+        usuarioRepository.save(usuario);
+
+        enviarBienvenidaAsync(usuario.getEmail(), usuario.getNombre(), usuario.getRol().name());
+        log.info("Cuenta invitada activada: {}", email);
         String token = jwtUtils.generateToken(usuario.getEmail(), usuario.getInstitucionId());
         return buildResponse(token, usuario);
     }

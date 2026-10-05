@@ -2,6 +2,8 @@ package com.edutrack.modules.empresa.controller;
 // Endpoints CRUD de empresas
 
 import com.edutrack.common.exception.ResourceNotFoundException;
+import com.edutrack.modules.empresa.dto.MiembroEmpresaDTO;
+import com.edutrack.modules.auth.dto.InvitacionRequestDTO;
 import com.edutrack.common.response.ApiResponse;
 import com.edutrack.modules.empresa.dto.EmpresaDTO;
 import com.edutrack.modules.empresa.dto.EmpresaRequestDTO;
@@ -46,6 +48,31 @@ public class EmpresaController {
             @Valid @RequestBody EmpresaRequestDTO datos) {
         return ResponseEntity.ok(ApiResponse.ok(
                 "Empresa actualizada", empresaService.updateMiEmpresa(usuarioId(userDetails), datos)));
+    }
+
+    @PreAuthorize("hasAuthority('EMPRESA_PROPIA')")
+    @GetMapping("/mi-empresa/supervisores")
+    public ResponseEntity<ApiResponse<List<MiembroEmpresaDTO>>> getSupervisores(
+            @AuthenticationPrincipal UserDetails userDetails) {
+        return ResponseEntity.ok(ApiResponse.ok(empresaService.getSupervisores(usuarioId(userDetails))));
+    }
+
+    @PreAuthorize("hasAuthority('EMPRESA_PROPIA')")
+    @PostMapping("/mi-empresa/supervisores")
+    public ResponseEntity<ApiResponse<MiembroEmpresaDTO>> invitarSupervisor(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @Valid @RequestBody InvitacionRequestDTO datos) {
+        return ResponseEntity.ok(ApiResponse.ok("Invitación enviada",
+                empresaService.invitarSupervisor(usuarioId(userDetails), datos)));
+    }
+
+    @PreAuthorize("hasAuthority('EMPRESA_PROPIA')")
+    @PatchMapping("/mi-empresa/supervisores/{supervisorId}/activo")
+    public ResponseEntity<ApiResponse<MiembroEmpresaDTO>> toggleSupervisor(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @PathVariable Long supervisorId) {
+        return ResponseEntity.ok(ApiResponse.ok("Estado actualizado",
+                empresaService.toggleSupervisor(usuarioId(userDetails), supervisorId)));
     }
 
     // ── Rutas con variable DESPUÉS ──

@@ -35,9 +35,9 @@ public class EvaluacionService {
         Solicitud solicitud = solicitudRepository.findById(dto.getSolicitudId())
                 .orElseThrow(() -> new ResourceNotFoundException("Solicitud no encontrada"));
 
-        // Cada evaluación la emite la parte evaluadora: empresa → estudiante, estudiante → empresa
+        // Cada evaluación la emite la parte evaluadora: empresa (o su supervisor asignado) → estudiante, estudiante → empresa
         if (dto.getTipo() == TipoEvaluacion.EMPRESA_A_ESTUDIANTE) {
-            controlAcceso.verificarEmpresaDe(solicitud);
+            controlAcceso.verificarParteEmpresaDe(solicitud);
         } else {
             controlAcceso.verificarEstudianteDe(solicitud);
         }

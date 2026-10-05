@@ -17,6 +17,7 @@ public class SolicitudDTO {
     private Double puntajePromedio;    // de la evaluación propia de quien consulta
     private EstudianteInfo estudiante;
     private EmpresaInfo empresa;
+    private SupervisorInfo supervisor;
 
     @Data @Builder
     public static class EstudianteInfo {
@@ -24,6 +25,12 @@ public class SolicitudDTO {
         private String nombre;
         private String email;
         private String carrera;
+    }
+
+    @Data @Builder
+    public static class SupervisorInfo {
+        private Long id;
+        private String nombre;
     }
 
     @Data @Builder
