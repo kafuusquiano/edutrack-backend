@@ -1,6 +1,7 @@
 package com.edutrack.modules.convenio.entity;
 
 import com.edutrack.modules.empresa.entity.Empresa;
+import com.edutrack.common.tenant.TenantEntity;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -13,7 +14,7 @@ import java.time.LocalDateTime;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class Convenio {
+public class Convenio extends TenantEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

@@ -1,6 +1,7 @@
 package com.edutrack.modules.evaluacion.entity;
 // Entidad Evaluacion (puntaje, comentario, tipo, solicitud)
 import com.edutrack.modules.solicitud.entity.Solicitud;
+import com.edutrack.common.tenant.TenantEntity;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -12,7 +13,7 @@ import java.time.LocalDateTime;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class Evaluacion {
+public class Evaluacion extends TenantEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

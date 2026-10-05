@@ -3,6 +3,7 @@ package com.edutrack.modules.solicitud.entity;
 import com.edutrack.modules.convenio.entity.Convenio;
 import com.edutrack.modules.empresa.entity.Empresa;
 import com.edutrack.modules.usuario.entity.Usuario;
+import com.edutrack.common.tenant.TenantEntity;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -15,7 +16,7 @@ import java.time.LocalDateTime;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class Solicitud {
+public class Solicitud extends TenantEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

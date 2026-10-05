@@ -1,6 +1,7 @@
 package com.edutrack.modules.asistente.entity;
 
 import com.edutrack.modules.usuario.entity.Usuario;
+import com.edutrack.common.tenant.TenantEntity;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -10,7 +11,7 @@ import lombok.*;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class AsistenteConfig {
+public class AsistenteConfig extends TenantEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

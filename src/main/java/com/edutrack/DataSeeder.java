@@ -1,5 +1,7 @@
 package com.edutrack;
 
+import com.edutrack.common.tenant.TenantContext;
+import com.edutrack.modules.institucion.service.InstitucionService;
 import com.edutrack.modules.asistente.entity.AsistenteConfig;
 import com.edutrack.modules.asistente.repository.AsistenteConfigRepository;
 import com.edutrack.modules.convenio.entity.Convenio;
@@ -59,6 +61,7 @@ public class DataSeeder implements CommandLineRunner {
     private final NotificacionRepository  notificacionRepo;
     private final AsistenteConfigRepository asistenteConfigRepo;
     private final PasswordEncoder         passwordEncoder;
+    private final InstitucionService      institucionService;
 
     @Override
     public void run(String... args) {
@@ -68,6 +71,16 @@ public class DataSeeder implements CommandLineRunner {
             return;
         }
 
+        // Los datos de prueba pertenecen a la institución por defecto (DEMO)
+        TenantContext.set(institucionService.resolverParaRegistro(null).getId());
+        try {
+            sembrar();
+        } finally {
+            TenantContext.clear();
+        }
+    }
+
+    private void sembrar() {
         log.info("======================================");
         log.info("  EduTrack — cargando datos de prueba");
         log.info("======================================");

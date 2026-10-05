@@ -2,6 +2,7 @@ package com.edutrack.modules.reporte.service;
 // Lógica de agregación de datos y exportación Excel (Apache POI)
 import com.edutrack.modules.convenio.repository.ConvenioRepository;
 import com.edutrack.modules.horas.repository.RegistroHorasRepository;
+import com.edutrack.modules.institucion.service.InstitucionService;
 import com.edutrack.modules.reporte.dto.ReporteDTO;
 import com.edutrack.modules.solicitud.entity.EstadoSolicitud;
 import com.edutrack.modules.solicitud.entity.Solicitud;
@@ -25,6 +26,7 @@ public class ReporteService {
     private final SolicitudRepository    solicitudRepository;
     private final ConvenioRepository     convenioRepository;
     private final RegistroHorasRepository horasRepository;
+    private final InstitucionService     institucionService;
 
     public ReporteDTO getKPIs() {
         List<Solicitud> todas = solicitudRepository.findAll();
@@ -50,10 +52,11 @@ public class ReporteService {
                             "nombre",          s.getEstudiante().getNombre(),
                             "email",           s.getEstudiante().getEmail(),
                             "horasAcumuladas", horas,
-                            "horasRequeridas", 480
+                            "horasRequeridas", institucionService.getHorasRequeridas(s.getInstitucionId())
                     );
                 })
-                .filter(m -> (Integer) m.get("horasAcumuladas") < 240)
+                // En riesgo: menos de la mitad de las horas requeridas
+                .filter(m -> (Integer) m.get("horasAcumuladas") * 2 < (Integer) m.get("horasRequeridas"))
                 .collect(Collectors.toList());
     }
 

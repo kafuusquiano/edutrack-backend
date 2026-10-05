@@ -1,0 +1,49 @@
+package com.edutrack.modules.institucion.service;
+// Lógica de negocio de instituciones (clientes de la plataforma)
+import com.edutrack.common.exception.BadRequestException;
+import com.edutrack.common.exception.ResourceNotFoundException;
+import com.edutrack.modules.institucion.entity.Institucion;
+import com.edutrack.modules.institucion.repository.InstitucionRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+
+import java.util.List;
+
+@Service
+@RequiredArgsConstructor
+public class InstitucionService {
+
+    private final InstitucionRepository institucionRepository;
+
+    // Institución asignada cuando el usuario no indica código. Vacío = código obligatorio.
+    @Value("${app.institucion.codigo-por-defecto:}")
+    private String codigoPorDefecto;
+
+    public Institucion getById(Long id) {
+        return institucionRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Institución no encontrada"));
+    }
+
+    public List<Institucion> getActivas() {
+        return institucionRepository.findByActivaTrue();
+    }
+
+    /** Resuelve la institución en el registro: por código, o la de por defecto si no se indicó. */
+    public Institucion resolverParaRegistro(String codigo) {
+        String buscado = (codigo == null || codigo.isBlank()) ? codigoPorDefecto : codigo.trim();
+        if (buscado == null || buscado.isBlank()) {
+            throw new BadRequestException("El código de institución es obligatorio");
+        }
+        Institucion institucion = institucionRepository.findByCodigoIgnoreCase(buscado)
+                .orElseThrow(() -> new BadRequestException("Código de institución inválido"));
+        if (!Boolean.TRUE.equals(institucion.getActiva())) {
+            throw new BadRequestException("La institución no está activa");
+        }
+        return institucion;
+    }
+
+    public int getHorasRequeridas(Long institucionId) {
+        return getById(institucionId).getHorasRequeridas();
+    }
+}

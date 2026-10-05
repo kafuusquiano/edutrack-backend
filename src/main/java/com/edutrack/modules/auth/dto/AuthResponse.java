@@ -39,5 +39,8 @@ public class AuthResponse {
         private LocalDateTime creadoEn;
         private Boolean       dosFactores;
         private Boolean       emailVerificado;
+        private Long          institucionId;
+        private String        institucionNombre;
+        private Integer       horasRequeridas;
     }
 }

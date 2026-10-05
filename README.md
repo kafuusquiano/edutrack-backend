@@ -39,6 +39,20 @@ Al arrancar, Flyway recrea las tablas y el seeder vuelve a cargar los datos.
 > En producción Flyway está desactivado (`spring.flyway.enabled=false`) hasta
 > verificar el esquema de Railway contra `V1__esquema_inicial.sql`.
 
+## Instituciones (multi-institución)
+Cada usuario y todos sus datos pertenecen a una institución (`institucion_id`). El JWT lleva
+el claim `institucionId` y Hibernate (`@TenantId`) filtra automáticamente todas las consultas:
+una institución nunca ve datos de otra.
+
+- Por defecto existe **Institución Demo** (código `DEMO`). Quien se registra sin código queda en ella
+  (`app.institucion.codigo-por-defecto`, variable `INSTITUCION_POR_DEFECTO`; vacío = código obligatorio).
+- **Dar de alta una universidad nueva** (por ahora vía SQL, hasta tener panel de administración):
+  ```sql
+  INSERT INTO instituciones (nombre, codigo, horas_requeridas, activa, creado_en)
+  VALUES ('Universidad Ejemplo', 'UEJEMPLO', 480, b'1', NOW(6));
+  ```
+  Sus usuarios se registran indicando el código `UEJEMPLO`. Para suspender un cliente: `activa = b'0'`.
+
 ## Documentación API
 Una vez corriendo: http://localhost:8080/swagger-ui.html
 

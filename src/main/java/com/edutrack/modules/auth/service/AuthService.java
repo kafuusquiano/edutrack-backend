@@ -5,6 +5,8 @@ import com.edutrack.common.service.EmailService;
 import com.edutrack.modules.auth.dto.*;
 import com.edutrack.modules.empresa.entity.Empresa;
 import com.edutrack.modules.empresa.repository.EmpresaRepository;
+import com.edutrack.modules.institucion.entity.Institucion;
+import com.edutrack.modules.institucion.service.InstitucionService;
 import com.edutrack.modules.usuario.entity.CodigoVerificacion;
 import com.edutrack.modules.usuario.entity.Rol;
 import com.edutrack.modules.usuario.entity.Usuario;
@@ -42,6 +44,7 @@ public class AuthService {
     private final AuthenticationManager        authenticationManager;
     private final EmailService                 emailService;
     private final EmpresaRepository            empresaRepository;
+    private final InstitucionService           institucionService;
 
     @Value("${google.client-id}")
     private String googleClientId;
@@ -61,6 +64,10 @@ public class AuthService {
 
         boolean passwordOk = passwordEncoder.matches(request.getPassword(), usuario.getPassword());
         if (!passwordOk) throw new BadRequestException("Credenciales incorrectas");
+
+        if (!Boolean.TRUE.equals(institucionService.getById(usuario.getInstitucionId()).getActiva())) {
+            throw new BadRequestException("La institución no está activa");
+        }
 
         // Verificar que el email esté confirmado
         if (!usuario.getEmailVerificado()) {
@@ -87,7 +94,7 @@ public class AuthService {
                     .build();
         }
 
-        String token = jwtUtils.generateToken(usuario.getEmail());
+        String token = jwtUtils.generateToken(usuario.getEmail(), usuario.getInstitucionId());
         log.info("Login exitoso: {}", usuario.getEmail());
         return buildResponse(token, usuario);
     }
@@ -114,7 +121,7 @@ public class AuthService {
         Usuario usuario = usuarioRepository.findByEmail(email)
                 .orElseThrow(() -> new BadRequestException("Usuario no encontrado"));
 
-        String token = jwtUtils.generateToken(usuario.getEmail());
+        String token = jwtUtils.generateToken(usuario.getEmail(), usuario.getInstitucionId());
         log.info("2FA verificado exitosamente: {}", email);
         return buildResponse(token, usuario);
     }
@@ -126,6 +133,9 @@ public class AuthService {
         if (usuarioRepository.existsByEmail(request.getEmail())) {
             throw new BadRequestException("El correo ya está registrado");
         }
+
+        // Sin sesión no hay institución en contexto: se asigna explícitamente
+        Institucion institucion = institucionService.resolverParaRegistro(request.getCodigoInstitucion());
 
         Usuario usuario = Usuario.builder()
                 .nombre(request.getNombre())
@@ -141,6 +151,7 @@ public class AuthService {
                 .dosFactores(false)
                 .proveedor("LOCAL")
                 .build();
+        usuario.setInstitucionId(institucion.getId());
         usuarioRepository.save(usuario);
 
         if (request.getRol() == Rol.EMPRESA) {
@@ -151,6 +162,7 @@ public class AuthService {
                     .usuario(usuario)
                     .activa(true)
                     .build();
+            empresa.setInstitucionId(institucion.getId());
             empresaRepository.save(empresa);
         }
 
@@ -186,7 +198,7 @@ public class AuthService {
         enviarBienvenidaAsync(usuario.getEmail(), usuario.getNombre(),
                               usuario.getRol().name());
 
-        String token = jwtUtils.generateToken(usuario.getEmail());
+        String token = jwtUtils.generateToken(usuario.getEmail(), usuario.getInstitucionId());
         log.info("Email verificado: {}", email);
         return buildResponse(token, usuario);
     }
@@ -206,7 +218,7 @@ public class AuthService {
     // ─── Google OAuth ─────────────────────────────────────────────────────────
 
     @Transactional
-    public AuthResponse loginConGoogle(String idToken) {
+    public AuthResponse loginConGoogle(String idToken, String codigoInstitucion) {
         GoogleIdTokenVerifier verifier = new GoogleIdTokenVerifier.Builder(
                 new NetHttpTransport(), new GsonFactory())
                 .setAudience(List.of(googleClientId))
@@ -244,6 +256,8 @@ public class AuthService {
                             .dosFactores(false)
                             .proveedor("GOOGLE")
                             .build();
+                    nuevo.setInstitucionId(
+                            institucionService.resolverParaRegistro(codigoInstitucion).getId());
                     return usuarioRepository.save(nuevo);
                 });
 
@@ -253,7 +267,7 @@ public class AuthService {
             usuarioRepository.save(usuario);
         }
 
-        String token = jwtUtils.generateToken(usuario.getEmail());
+        String token = jwtUtils.generateToken(usuario.getEmail(), usuario.getInstitucionId());
 
         AuthResponse response = buildResponse(token, usuario);
         // Indicar al frontend si debe completar el perfil
@@ -290,13 +304,14 @@ public class AuthService {
                     .usuario(usuario)
                     .activa(true)
                     .build();
+            empresa.setInstitucionId(usuario.getInstitucionId());
             empresaRepository.save(empresa);
         }
 
         enviarBienvenidaAsync(usuario.getEmail(), usuario.getNombre(),
                               usuario.getRol().name());
 
-        String token = jwtUtils.generateToken(usuario.getEmail());
+        String token = jwtUtils.generateToken(usuario.getEmail(), usuario.getInstitucionId());
         return buildResponse(token, usuario);
     }
 
@@ -414,6 +429,7 @@ public class AuthService {
     }
 
     private AuthResponse.UserInfo toUserInfo(Usuario u) {
+        Institucion institucion = institucionService.getById(u.getInstitucionId());
         return AuthResponse.UserInfo.builder()
                 .id(u.getId())
                 .nombre(u.getNombre())
@@ -427,6 +443,9 @@ public class AuthService {
                 .creadoEn(u.getCreadoEn())
                 .dosFactores(u.getDosFactores())
                 .emailVerificado(u.getEmailVerificado())
+                .institucionId(institucion.getId())
+                .institucionNombre(institucion.getNombre())
+                .horasRequeridas(institucion.getHorasRequeridas())
                 .build();
     }
 }

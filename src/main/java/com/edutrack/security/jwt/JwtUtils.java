@@ -13,6 +13,8 @@ import java.util.Date;
 @Component
 public class JwtUtils {
 
+    private static final String CLAIM_INSTITUCION = "institucionId";
+
     @Value("${app.jwt.secret}")
     private String jwtSecret;
 
@@ -32,9 +34,10 @@ public class JwtUtils {
         return Keys.hmacShaKeyFor(jwtSecret.getBytes(StandardCharsets.UTF_8));
     }
 
-    public String generateToken(String email) {
+    public String generateToken(String email, Long institucionId) {
         return Jwts.builder()
                 .subject(email)
+                .claim(CLAIM_INSTITUCION, institucionId)
                 .issuedAt(new Date())
                 .expiration(new Date(System.currentTimeMillis() + jwtExpirationMs))
                 .signWith(getKey())          // 0.12.x infiere HS256 automáticamente
@@ -48,6 +51,17 @@ public class JwtUtils {
                 .parseSignedClaims(token)
                 .getPayload()
                 .getSubject();
+    }
+
+    /** Institución del token, o null si es un token antiguo sin el claim. */
+    public Long getInstitucionIdFromToken(String token) {
+        Number id = Jwts.parser()
+                .verifyWith(getKey())
+                .build()
+                .parseSignedClaims(token)
+                .getPayload()
+                .get(CLAIM_INSTITUCION, Number.class);
+        return id != null ? id.longValue() : null;
     }
 
     public boolean validateToken(String token) {

@@ -1,18 +1,20 @@
 package com.edutrack.modules.empresa.entity;
 
 import com.edutrack.modules.usuario.entity.Usuario;
+import com.edutrack.common.tenant.TenantEntity;
 import jakarta.persistence.*;
 import lombok.*;
 
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "empresas")
+@Table(name = "empresas", uniqueConstraints =
+        @UniqueConstraint(name = "uk_empresas_institucion_ruc", columnNames = {"institucion_id", "ruc"}))
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class Empresa {
+public class Empresa extends TenantEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -21,7 +23,6 @@ public class Empresa {
     @Column(nullable = false)
     private String nombre;
 
-    @Column(unique = true)
     private String ruc;
 
     private String sector;

@@ -1,6 +1,7 @@
 package com.edutrack.modules.notificacion.entity;
 
 import com.edutrack.modules.usuario.entity.Usuario;
+import com.edutrack.common.tenant.TenantEntity;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -12,7 +13,7 @@ import java.time.LocalDateTime;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class Notificacion {
+public class Notificacion extends TenantEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

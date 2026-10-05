@@ -1,6 +1,7 @@
 package com.edutrack.modules.documento.entity;
 // Entidad Documento (url, tipo, solicitud)
 import com.edutrack.modules.solicitud.entity.Solicitud;
+import com.edutrack.common.tenant.TenantEntity;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -12,7 +13,7 @@ import java.time.LocalDateTime;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class Documento {
+public class Documento extends TenantEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

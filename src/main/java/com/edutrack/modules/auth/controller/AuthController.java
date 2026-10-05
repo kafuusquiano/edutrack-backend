@@ -75,7 +75,7 @@ public class AuthController {
     public ResponseEntity<ApiResponse<AuthResponse>> googleLogin(
             @RequestBody Map<String, String> body) {
         return ResponseEntity.ok(
-                ApiResponse.ok(authService.loginConGoogle(body.get("token"))));
+                ApiResponse.ok(authService.loginConGoogle(body.get("token"), body.get("codigoInstitucion"))));
     }
 
     @PostMapping("/completar-perfil")

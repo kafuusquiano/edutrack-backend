@@ -21,4 +21,6 @@ public class RegisterRequest {
     private String ciclo;
     private String ruc;
     private String sector;
+    // Opcional: si no se indica, se usa la institución por defecto
+    private String codigoInstitucion;
 }

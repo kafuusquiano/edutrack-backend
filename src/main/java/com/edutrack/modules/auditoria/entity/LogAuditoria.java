@@ -1,5 +1,6 @@
 package com.edutrack.modules.auditoria.entity;
 // Entidad LogAuditoria (usuario, acción, entidad, fecha, IP)
+import com.edutrack.common.tenant.TenantEntity;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -11,7 +12,7 @@ import java.time.LocalDateTime;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class LogAuditoria {
+public class LogAuditoria extends TenantEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

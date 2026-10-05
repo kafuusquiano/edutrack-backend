@@ -1,9 +1,12 @@
 package com.edutrack.modules.convenio.scheduler;
 
+import com.edutrack.common.tenant.TenantContext;
 import com.edutrack.modules.auditoria.service.AuditoriaService;
 import com.edutrack.modules.convenio.entity.Convenio;
 import com.edutrack.modules.convenio.entity.EstadoConvenio;
 import com.edutrack.modules.convenio.repository.ConvenioRepository;
+import com.edutrack.modules.institucion.entity.Institucion;
+import com.edutrack.modules.institucion.service.InstitucionService;
 import com.edutrack.modules.notificacion.service.NotificacionService;
 import com.edutrack.modules.usuario.entity.Rol;
 import com.edutrack.modules.usuario.repository.UsuarioRepository;
@@ -24,11 +27,27 @@ public class ConvenioVencimientoScheduler {
     private final NotificacionService notificacionService;
     private final AuditoriaService    auditoriaService;
     private final UsuarioRepository   usuarioRepository;
+    private final InstitucionService  institucionService;
 
     @Scheduled(cron = "0 0 8 * * *")
     public void verificarConvenios() {
         log.info("=== Scheduler: Verificando convenios por vencer ===");
 
+        // Sin request no hay institución en contexto: se procesa cada una por separado
+        // para que convenios, coordinadores y notificaciones no se mezclen entre instituciones
+        for (Institucion institucion : institucionService.getActivas()) {
+            TenantContext.set(institucion.getId());
+            try {
+                verificarConveniosDeInstitucion();
+            } catch (Exception e) {
+                log.error("Scheduler: error en institución {}: {}", institucion.getCodigo(), e.getMessage(), e);
+            } finally {
+                TenantContext.clear();
+            }
+        }
+    }
+
+    private void verificarConveniosDeInstitucion() {
         LocalDate hoy    = LocalDate.now();
         LocalDate limite = hoy.plusDays(30);
         List<Convenio> todos = convenioRepository.findAll();
@@ -94,6 +113,7 @@ public class ConvenioVencimientoScheduler {
             }
         }
 
-        log.info("Scheduler finalizado: {} vencidos, {} por vencer", vencidos, porVencer);
+        log.info("Scheduler institución {}: {} vencidos, {} por vencer",
+                TenantContext.get(), vencidos, porVencer);
     }
 }

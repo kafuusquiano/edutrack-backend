@@ -5,6 +5,7 @@ import com.edutrack.common.exception.ResourceNotFoundException;
 import com.edutrack.modules.horas.dto.RegistroHorasDTO;
 import com.edutrack.modules.horas.entity.RegistroHoras;
 import com.edutrack.modules.horas.repository.RegistroHorasRepository;
+import com.edutrack.modules.institucion.service.InstitucionService;
 import com.edutrack.modules.notificacion.service.NotificacionService;
 import com.edutrack.modules.solicitud.entity.EstadoSolicitud;
 import com.edutrack.modules.solicitud.entity.Solicitud;
@@ -21,11 +22,10 @@ import java.util.Map;
 @Slf4j
 public class RegistroHorasService {
 
-    private static final int HORAS_MINIMAS = 480;
-
     private final RegistroHorasRepository horasRepository;
     private final SolicitudRepository     solicitudRepository;
     private final NotificacionService     notificacionService;
+    private final InstitucionService      institucionService;
 
     public List<RegistroHoras> getBySolicitud(Long solicitudId) {
         return horasRepository.findBySolicitudId(solicitudId);
@@ -58,9 +58,10 @@ public class RegistroHorasService {
 
         RegistroHoras saved = horasRepository.save(registro);
 
-        // Verificar si alcanzó el mínimo de horas
+        // Verificar si alcanzó el mínimo de horas de su institución
+        int horasMinimas = institucionService.getHorasRequeridas(solicitud.getInstitucionId());
         Integer totalAcumulado = horasRepository.sumHorasBySolicitudId(dto.getSolicitudId());
-        if (totalAcumulado >= HORAS_MINIMAS
+        if (totalAcumulado >= horasMinimas
                 && solicitud.getEstado() != EstadoSolicitud.FINALIZADA) {
 
             // ── Finalizar la práctica automáticamente ──
@@ -70,7 +71,7 @@ public class RegistroHorasService {
             log.info("Solicitud {} finalizada automáticamente: {} completó las {} horas mínimas",
                     solicitud.getId(),
                     solicitud.getEstudiante().getNombre(),
-                    HORAS_MINIMAS);
+                    horasMinimas);
 
             notificacionService.notificarHorasCompletas(
                     solicitud.getEstudiante().getEmail(),
