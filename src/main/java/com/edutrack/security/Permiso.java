@@ -13,5 +13,7 @@ public enum Permiso {
     EMPRESA_PROPIA,
     USUARIO_LISTAR,
     REPORTE_VER,
-    AUDITORIA_VER
+    AUDITORIA_VER,
+    USUARIO_GESTIONAR,        // invitar coordinadores/administradores y activar o desactivar cuentas
+    INSTITUCION_CONFIGURAR    // nombre y horas requeridas de la institución
 }

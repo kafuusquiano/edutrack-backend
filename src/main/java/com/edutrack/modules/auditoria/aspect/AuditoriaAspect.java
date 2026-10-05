@@ -14,6 +14,9 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
+import java.util.Arrays;
+import java.util.stream.Collectors;
+
 @Aspect
 @Component
 @RequiredArgsConstructor
@@ -25,7 +28,10 @@ public class AuditoriaAspect {
     @AfterReturning("execution(* com.edutrack.modules.*.controller.*Controller.create(..)) || " +
                     "execution(* com.edutrack.modules.*.controller.*Controller.update*(..)) || " +
                     "execution(* com.edutrack.modules.*.controller.*Controller.delete(..)) || " +
-                    "execution(* com.edutrack.modules.*.controller.*Controller.registrar(..))")
+                    "execution(* com.edutrack.modules.*.controller.*Controller.registrar(..)) || " +
+                    "execution(* com.edutrack.modules.*.controller.*Controller.invitar*(..)) || " +
+                    "execution(* com.edutrack.modules.*.controller.*Controller.toggle*(..)) || " +
+                    "execution(* com.edutrack.modules.*.controller.*Controller.asignar*(..))")
     public void logAccion(JoinPoint jp) {
         try {
             Authentication auth = SecurityContextHolder.getContext().getAuthentication();
@@ -38,7 +44,7 @@ public class AuditoriaAspect {
                     .usuario(usuario)
                     .accion(accion)
                     .entidad(entidad)
-                    .detalle(entidad + "." + accion + " ejecutado")
+                    .detalle(entidad + "." + accion + " ejecutado" + idsAfectados(jp))
                     .ip(ip)
                     .build();
 
@@ -46,6 +52,15 @@ public class AuditoriaAspect {
         } catch (Exception e) {
             log.warn("No se pudo registrar auditoría: {}", e.getMessage());
         }
+    }
+
+    // IDs de recursos recibidos como argumento (ej. la cuenta desactivada o la solicitud modificada)
+    private String idsAfectados(JoinPoint jp) {
+        String ids = Arrays.stream(jp.getArgs())
+                .filter(a -> a instanceof Long)
+                .map(String::valueOf)
+                .collect(Collectors.joining(", "));
+        return ids.isEmpty() ? "" : " (id: " + ids + ")";
     }
 
     private String getClientIp() {

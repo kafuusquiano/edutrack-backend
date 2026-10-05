@@ -43,6 +43,13 @@ public class InstitucionService {
         return institucion;
     }
 
+    public Institucion actualizar(Long id, String nombre, int horasRequeridas) {
+        Institucion institucion = getById(id);
+        institucion.setNombre(nombre.trim());
+        institucion.setHorasRequeridas(horasRequeridas);
+        return institucionRepository.save(institucion);
+    }
+
     public int getHorasRequeridas(Long institucionId) {
         return getById(institucionId).getHorasRequeridas();
     }

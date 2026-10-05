@@ -24,10 +24,16 @@ public final class RolPermisos {
             Rol.SUPERVISOR_EMPRESA, EnumSet.of(
                     SOLICITUD_CAMBIAR_ESTADO, EVALUACION_CREAR),
             Rol.COORDINADOR, COORDINACION,
-            Rol.ADMIN_INSTITUCION, COORDINACION
+            Rol.ADMIN_INSTITUCION, union(COORDINACION, EnumSet.of(USUARIO_GESTIONAR, INSTITUCION_CONFIGURAR))
     );
 
     private RolPermisos() {}
+
+    private static Set<Permiso> union(Set<Permiso> a, Set<Permiso> b) {
+        EnumSet<Permiso> r = EnumSet.copyOf(a);
+        r.addAll(b);
+        return r;
+    }
 
     public static Set<Permiso> de(Rol rol) {
         return rol == null ? Set.of() : PERMISOS.getOrDefault(rol, Set.of());

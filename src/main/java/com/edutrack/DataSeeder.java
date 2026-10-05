@@ -38,6 +38,7 @@ import java.time.LocalDate;
  * Seeder de datos de prueba — solo activo con el perfil "dev".
  *
  * Usuarios creados:
+ *   admin@edutrack.com        / admin123     (ADMIN_INSTITUCION)
  *   coordinador@edutrack.com  / admin123     (COORDINADOR)
  *   empresa1@test.com         / empresa123   (EMPRESA)
  *   empresa2@test.com         / empresa123   (EMPRESA)
@@ -92,6 +93,17 @@ public class DataSeeder implements CommandLineRunner {
                 .email("coordinador@edutrack.com")
                 .password(passwordEncoder.encode("admin123"))
                 .rol(Rol.COORDINADOR)
+                .activo(true)
+                .emailVerificado(true)
+                .dosFactores(false)
+                .proveedor("LOCAL")
+                .build());
+
+        usuarioRepo.save(Usuario.builder()
+                .nombre("Administrador EduTrack")
+                .email("admin@edutrack.com")
+                .password(passwordEncoder.encode("admin123"))
+                .rol(Rol.ADMIN_INSTITUCION)
                 .activo(true)
                 .emailVerificado(true)
                 .dosFactores(false)
@@ -418,6 +430,7 @@ public class DataSeeder implements CommandLineRunner {
         log.info("======================================");
         log.info("  Datos de prueba cargados con éxito");
         log.info("======================================");
+        log.info("  admin@edutrack.com        → admin123");
         log.info("  coordinador@edutrack.com  → admin123");
         log.info("  empresa1@test.com         → empresa123");
         log.info("  empresa2@test.com         → empresa123");

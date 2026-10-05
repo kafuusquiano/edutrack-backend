@@ -52,6 +52,24 @@ una institución nunca ve datos de otra.
   VALUES ('Universidad Ejemplo', 'UEJEMPLO', 480, b'1', NOW(6));
   ```
   Sus usuarios se registran indicando el código `UEJEMPLO`. Para suspender un cliente: `activa = b'0'`.
+- **Primer administrador de la institución**: la persona se registra normalmente con el código y luego
+  se le asigna el rol (después, ese administrador invita a coordinadores y otros administradores desde la app):
+  ```sql
+  UPDATE usuarios SET rol = 'ADMIN_INSTITUCION' WHERE email = 'responsable@uejemplo.edu.pe';
+  ```
+
+## Roles
+| Rol | Alta | Alcance |
+|---|---|---|
+| `ESTUDIANTE` | Registro público | Sus solicitudes, horas, documentos y evaluaciones |
+| `EMPRESA` | Registro público | Administra su empresa: practicantes, supervisores, evaluaciones |
+| `SUPERVISOR_EMPRESA` | Invitación de la empresa | Solo las prácticas que tiene asignadas |
+| `COORDINADOR` | Invitación del administrador | Todas las prácticas, convenios y reportes de la institución |
+| `ADMIN_INSTITUCION` | Invitación o SQL (el primero) | Lo del coordinador + cuentas y configuración de la institución |
+
+Qué puede hacer cada rol se define en un solo lugar: `security/RolPermisos.java`.
+Las invitaciones envían un código por correo (48 h, un solo uso); la cuenta se activa en `/activar-cuenta`
+del frontend (`FRONTEND_URL`).
 
 ## Documentación API
 Una vez corriendo: http://localhost:8080/swagger-ui.html
