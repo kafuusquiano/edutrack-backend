@@ -1,6 +1,7 @@
 package com.edutrack.modules.evaluacion.service;
 // Lógica de evaluación empresa→estudiante y estudiante→empresa
 import com.edutrack.common.exception.BadRequestException;
+import com.edutrack.modules.evaluacion.dto.EvaluacionResponseDTO;
 import com.edutrack.common.exception.ResourceNotFoundException;
 import com.edutrack.modules.evaluacion.dto.EvaluacionDTO;
 import com.edutrack.modules.evaluacion.entity.Evaluacion;
@@ -24,13 +25,13 @@ public class EvaluacionService {
     private final SolicitudRepository  solicitudRepository;
     private final ControlAcceso        controlAcceso;
 
-    public List<Evaluacion> getBySolicitud(Long solicitudId) {
+    public List<EvaluacionResponseDTO> getBySolicitud(Long solicitudId) {
         controlAcceso.verificarLectura(solicitudRepository.findById(solicitudId)
                 .orElseThrow(() -> new ResourceNotFoundException("Solicitud no encontrada")));
-        return evaluacionRepository.findBySolicitudId(solicitudId);
+        return evaluacionRepository.findBySolicitudId(solicitudId).stream().map(EvaluacionResponseDTO::de).toList();
     }
 
-    public Evaluacion create(EvaluacionDTO dto) {
+    public EvaluacionResponseDTO create(EvaluacionDTO dto) {
         Solicitud solicitud = solicitudRepository.findById(dto.getSolicitudId())
                 .orElseThrow(() -> new ResourceNotFoundException("Solicitud no encontrada"));
 
@@ -72,6 +73,6 @@ public class EvaluacionService {
             solicitudRepository.save(solicitud);
         }
 
-        return saved;
+        return EvaluacionResponseDTO.de(saved);
     }
 }

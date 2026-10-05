@@ -5,6 +5,9 @@ import com.edutrack.common.exception.ResourceNotFoundException;
 import com.edutrack.common.exception.UnauthorizedException;
 import com.edutrack.modules.convenio.repository.ConvenioRepository;
 import com.edutrack.modules.empresa.repository.EmpresaRepository;
+import com.edutrack.modules.evaluacion.entity.Evaluacion;
+import com.edutrack.modules.evaluacion.entity.TipoEvaluacion;
+import com.edutrack.modules.evaluacion.repository.EvaluacionRepository;
 import com.edutrack.modules.horas.repository.RegistroHorasRepository;
 import com.edutrack.modules.institucion.service.InstitucionService;
 import com.edutrack.modules.notificacion.service.NotificacionService;
@@ -36,6 +39,7 @@ public class SolicitudService {
     private final RegistroHorasRepository registroHorasRepository;
     private final InstitucionService institucionService;
     private final ControlAcceso controlAcceso;
+    private final EvaluacionRepository evaluacionRepository;
 
     public List<SolicitudDTO> getAll() {
         // También lo invoca EduBot directamente: se valida aquí además de en el controller
@@ -145,13 +149,29 @@ public class SolicitudService {
     }
 
     private SolicitudDTO toDTO(Solicitud s) {
+        // "evaluada" y el puntaje se refieren a la evaluación de quien consulta:
+        // el estudiante ve la suya sobre la empresa; la empresa, la suya sobre el practicante
+        Boolean evaluada = s.getEvaluada();
+        Double puntajePromedio = null;
+        TipoEvaluacion propia = switch (controlAcceso.rolActualONull()) {
+            case ESTUDIANTE -> TipoEvaluacion.ESTUDIANTE_A_EMPRESA;
+            case EMPRESA    -> TipoEvaluacion.EMPRESA_A_ESTUDIANTE;
+            case null, default -> null;
+        };
+        if (propia != null && s.getEstado() == EstadoSolicitud.FINALIZADA) {
+            var evaluacion = evaluacionRepository.findBySolicitudIdAndTipo(s.getId(), propia);
+            evaluada = evaluacion.isPresent();
+            puntajePromedio = evaluacion.map(Evaluacion::getPuntajePromedio).orElse(null);
+        }
+
         return SolicitudDTO.builder()
                 .id(s.getId())
                 .estado(s.getEstado())
                 .fechaInicio(s.getFechaInicio())
                 .fechaFin(s.getFechaFin())
                 .descripcion(s.getDescripcion())
-                .evaluada(s.getEvaluada())
+                .evaluada(evaluada)
+                .puntajePromedio(puntajePromedio)
                 .estudiante(s.getEstudiante() == null ? null : SolicitudDTO.EstudianteInfo.builder()
                         .id(s.getEstudiante().getId())
                         .nombre(s.getEstudiante().getNombre())

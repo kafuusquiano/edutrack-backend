@@ -1,6 +1,7 @@
 package com.edutrack.modules.documento.service;
 
 import com.cloudinary.Cloudinary;
+import com.edutrack.modules.documento.dto.DocumentoDTO;
 import com.cloudinary.utils.ObjectUtils;
 import com.edutrack.common.exception.BadRequestException;
 import com.edutrack.common.exception.ResourceNotFoundException;
@@ -30,13 +31,13 @@ public class DocumentoService {
     private final Cloudinary          cloudinary;
     private final ControlAcceso       controlAcceso;
 
-    public List<Documento> getBySolicitud(Long solicitudId) {
+    public List<DocumentoDTO> getBySolicitud(Long solicitudId) {
         controlAcceso.verificarLectura(solicitudRepository.findById(solicitudId)
                 .orElseThrow(() -> new ResourceNotFoundException("Solicitud no encontrada")));
-        return documentoRepository.findBySolicitudId(solicitudId);
+        return documentoRepository.findBySolicitudId(solicitudId).stream().map(DocumentoDTO::de).toList();
     }
 
-    public Documento subirDocumento(MultipartFile archivo,
+    public DocumentoDTO subirDocumento(MultipartFile archivo,
                                     Long solicitudId,
                                     String tipoStr) {
         if (archivo.isEmpty()) {
@@ -80,7 +81,7 @@ public class DocumentoService {
                     .publicId(publicId)
                     .build();
 
-            return documentoRepository.save(doc);
+            return DocumentoDTO.de(documentoRepository.save(doc));
 
         } catch (IOException e) {
             log.error("Error al subir documento a Cloudinary: {}", e.getMessage());

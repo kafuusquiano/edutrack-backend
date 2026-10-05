@@ -1,6 +1,7 @@
 package com.edutrack.modules.horas.controller;
 // Endpoints para registrar y consultar horas acumuladas
 import com.edutrack.common.response.ApiResponse;
+import com.edutrack.modules.horas.dto.RegistroHorasResponseDTO;
 import org.springframework.security.access.prepost.PreAuthorize;
 import com.edutrack.modules.horas.dto.RegistroHorasDTO;
 import com.edutrack.modules.horas.entity.RegistroHoras;
@@ -21,7 +22,7 @@ public class RegistroHorasController {
     private final RegistroHorasService horasService;
 
     @GetMapping("/solicitud/{solicitudId}")
-    public ResponseEntity<ApiResponse<List<RegistroHoras>>> getBySolicitud(
+    public ResponseEntity<ApiResponse<List<RegistroHorasResponseDTO>>> getBySolicitud(
             @PathVariable Long solicitudId) {
         return ResponseEntity.ok(ApiResponse.ok(horasService.getBySolicitud(solicitudId)));
     }
@@ -34,7 +35,7 @@ public class RegistroHorasController {
 
     @PreAuthorize("hasAuthority('HORAS_REGISTRAR')")
     @PostMapping
-    public ResponseEntity<ApiResponse<RegistroHoras>> registrar(
+    public ResponseEntity<ApiResponse<RegistroHorasResponseDTO>> registrar(
             @Valid @RequestBody RegistroHorasDTO dto) {
         return ResponseEntity.ok(ApiResponse.ok(
                 "Horas registradas", horasService.registrar(dto)));

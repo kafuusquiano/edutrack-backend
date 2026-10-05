@@ -1,6 +1,7 @@
 package com.edutrack.modules.documento.controller;
 // Endpoints para subir y listar documentos
 import com.edutrack.common.response.ApiResponse;
+import com.edutrack.modules.documento.dto.DocumentoDTO;
 import org.springframework.security.access.prepost.PreAuthorize;
 import com.edutrack.modules.documento.entity.Documento;
 import com.edutrack.modules.documento.service.DocumentoService;
@@ -20,7 +21,7 @@ public class DocumentoController {
     private final DocumentoService documentoService;
 
     @GetMapping("/solicitud/{solicitudId}")
-    public ResponseEntity<ApiResponse<List<Documento>>> getBySolicitud(
+    public ResponseEntity<ApiResponse<List<DocumentoDTO>>> getBySolicitud(
             @PathVariable Long solicitudId) {
         return ResponseEntity.ok(ApiResponse.ok(
                 documentoService.getBySolicitud(solicitudId)));
@@ -28,7 +29,7 @@ public class DocumentoController {
 
     @PreAuthorize("hasAuthority('DOCUMENTO_SUBIR')")
     @PostMapping(value = "/subir", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<ApiResponse<Documento>> subir(
+    public ResponseEntity<ApiResponse<DocumentoDTO>> subir(
             @RequestParam("archivo")     MultipartFile archivo,
             @RequestParam("solicitudId") Long solicitudId,
             @RequestParam("tipo")        String tipo) {

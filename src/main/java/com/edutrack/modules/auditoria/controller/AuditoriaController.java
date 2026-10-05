@@ -1,6 +1,7 @@
 package com.edutrack.modules.auditoria.controller;
 
 import com.edutrack.common.response.ApiResponse;
+import com.edutrack.modules.auditoria.dto.LogAuditoriaDTO;
 import org.springframework.security.access.prepost.PreAuthorize;
 import com.edutrack.modules.auditoria.entity.LogAuditoria;
 import com.edutrack.modules.auditoria.service.AuditoriaService;
@@ -19,19 +20,19 @@ public class AuditoriaController {
     private final AuditoriaService auditoriaService;
 
     @GetMapping
-    public ResponseEntity<ApiResponse<List<LogAuditoria>>> getAll() {
+    public ResponseEntity<ApiResponse<List<LogAuditoriaDTO>>> getAll() {
         return ResponseEntity.ok(ApiResponse.ok(auditoriaService.getAll()));
     }
 
     @GetMapping("/usuario/{usuario}")
-    public ResponseEntity<ApiResponse<List<LogAuditoria>>> getByUsuario(
+    public ResponseEntity<ApiResponse<List<LogAuditoriaDTO>>> getByUsuario(
             @PathVariable String usuario) {
         return ResponseEntity.ok(ApiResponse.ok(
                 auditoriaService.getByUsuario(usuario)));
     }
 
     @GetMapping("/entidad/{entidad}")
-    public ResponseEntity<ApiResponse<List<LogAuditoria>>> getByEntidad(
+    public ResponseEntity<ApiResponse<List<LogAuditoriaDTO>>> getByEntidad(
             @PathVariable String entidad) {
         return ResponseEntity.ok(ApiResponse.ok(
                 auditoriaService.getByEntidad(entidad)));

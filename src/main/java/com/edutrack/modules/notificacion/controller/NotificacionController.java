@@ -1,6 +1,7 @@
 package com.edutrack.modules.notificacion.controller;
 
 import com.edutrack.common.exception.ResourceNotFoundException;
+import com.edutrack.modules.notificacion.dto.NotificacionDTO;
 import com.edutrack.common.exception.UnauthorizedException;
 import com.edutrack.common.response.ApiResponse;
 import com.edutrack.modules.notificacion.entity.Notificacion;
@@ -21,10 +22,11 @@ public class NotificacionController {
     private final NotificacionRepository notificacionRepository;
 
     @GetMapping
-    public ResponseEntity<ApiResponse<List<Notificacion>>> getMias(
+    public ResponseEntity<ApiResponse<List<NotificacionDTO>>> getMias(
             @AuthenticationPrincipal UserDetails userDetails) {
-        List<Notificacion> lista = notificacionRepository
-                .findByUsuarioEmailOrderByCreadoEnDesc(userDetails.getUsername());
+        List<NotificacionDTO> lista = notificacionRepository
+                .findByUsuarioEmailOrderByCreadoEnDesc(userDetails.getUsername())
+                .stream().map(NotificacionDTO::de).toList();
         return ResponseEntity.ok(ApiResponse.ok(lista));
     }
 

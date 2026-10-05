@@ -2,7 +2,9 @@ package com.edutrack.modules.convenio.controller;
 // Endpoints CRUD de convenios universidad-empresa
 import com.edutrack.common.response.ApiResponse;
 import org.springframework.security.access.prepost.PreAuthorize;
-import com.edutrack.modules.convenio.entity.Convenio;
+import com.edutrack.modules.convenio.dto.ConvenioDTO;
+import com.edutrack.modules.convenio.dto.ConvenioRequestDTO;
+import jakarta.validation.Valid;
 import com.edutrack.modules.convenio.service.ConvenioService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -18,42 +20,42 @@ public class ConvenioController {
     private final ConvenioService convenioService;
 
     @GetMapping
-    public ResponseEntity<ApiResponse<List<Convenio>>> getAll() {
+    public ResponseEntity<ApiResponse<List<ConvenioDTO>>> getAll() {
         return ResponseEntity.ok(ApiResponse.ok(convenioService.getAll()));
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<ApiResponse<Convenio>> getById(@PathVariable Long id) {
+    public ResponseEntity<ApiResponse<ConvenioDTO>> getById(@PathVariable Long id) {
         return ResponseEntity.ok(ApiResponse.ok(convenioService.getById(id)));
     }
 
     @PreAuthorize("hasAuthority('CONVENIO_GESTIONAR')")
     @GetMapping("/empresa/{empresaId}")
-    public ResponseEntity<ApiResponse<List<Convenio>>> getByEmpresa(
+    public ResponseEntity<ApiResponse<List<ConvenioDTO>>> getByEmpresa(
             @PathVariable Long empresaId) {
         return ResponseEntity.ok(ApiResponse.ok(convenioService.getByEmpresa(empresaId)));
     }
 
     @PreAuthorize("hasAuthority('CONVENIO_GESTIONAR')")
     @GetMapping("/por-vencer")
-    public ResponseEntity<ApiResponse<List<Convenio>>> getPorVencer() {
+    public ResponseEntity<ApiResponse<List<ConvenioDTO>>> getPorVencer() {
         return ResponseEntity.ok(ApiResponse.ok(convenioService.getPorVencer()));
     }
 
     @PreAuthorize("hasAuthority('CONVENIO_GESTIONAR')")
     @PostMapping
-    public ResponseEntity<ApiResponse<Convenio>> create(@RequestBody Convenio convenio) {
+    public ResponseEntity<ApiResponse<ConvenioDTO>> create(@Valid @RequestBody ConvenioRequestDTO dto) {
         return ResponseEntity.ok(ApiResponse.ok(
-                "Convenio creado", convenioService.create(convenio)));
+                "Convenio creado", convenioService.create(dto)));
     }
 
     @PreAuthorize("hasAuthority('CONVENIO_GESTIONAR')")
     @PutMapping("/{id}")
-    public ResponseEntity<ApiResponse<Convenio>> update(
+    public ResponseEntity<ApiResponse<ConvenioDTO>> update(
             @PathVariable Long id,
-            @RequestBody Convenio datos) {
+            @Valid @RequestBody ConvenioRequestDTO dto) {
         return ResponseEntity.ok(ApiResponse.ok(
-                "Convenio actualizado", convenioService.update(id, datos)));
+                "Convenio actualizado", convenioService.update(id, dto)));
     }
 
     @PreAuthorize("hasAuthority('CONVENIO_GESTIONAR')")
@@ -65,7 +67,7 @@ public class ConvenioController {
 
     @PreAuthorize("hasAuthority('CONVENIO_GESTIONAR')")
     @PatchMapping("/{id}/toggle")
-    public ResponseEntity<ApiResponse<Convenio>> toggle(@PathVariable Long id) {
+    public ResponseEntity<ApiResponse<ConvenioDTO>> toggle(@PathVariable Long id) {
         return ResponseEntity.ok(ApiResponse.ok(
                 "Estado actualizado", convenioService.toggleActivo(id)));
     }

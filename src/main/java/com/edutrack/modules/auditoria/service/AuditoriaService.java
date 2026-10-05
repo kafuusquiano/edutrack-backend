@@ -2,6 +2,7 @@ package com.edutrack.modules.auditoria.service;
 
 
 import com.edutrack.modules.auditoria.entity.LogAuditoria;
+import com.edutrack.modules.auditoria.dto.LogAuditoriaDTO;
 import com.edutrack.modules.auditoria.repository.LogAuditoriaRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -14,16 +15,16 @@ public class AuditoriaService {
 
     private final LogAuditoriaRepository logRepository;
 
-    public List<LogAuditoria> getAll() {
-        return logRepository.findAll();
+    public List<LogAuditoriaDTO> getAll() {
+        return logRepository.findAll().stream().map(LogAuditoriaDTO::de).toList();
     }
 
-    public List<LogAuditoria> getByUsuario(String usuario) {
-        return logRepository.findByUsuarioOrderByFechaDesc(usuario);
+    public List<LogAuditoriaDTO> getByUsuario(String usuario) {
+        return logRepository.findByUsuarioOrderByFechaDesc(usuario).stream().map(LogAuditoriaDTO::de).toList();
     }
 
-    public List<LogAuditoria> getByEntidad(String entidad) {
-        return logRepository.findByEntidadOrderByFechaDesc(entidad);
+    public List<LogAuditoriaDTO> getByEntidad(String entidad) {
+        return logRepository.findByEntidadOrderByFechaDesc(entidad).stream().map(LogAuditoriaDTO::de).toList();
     }
 
     public void registrar(String usuario, String accion,

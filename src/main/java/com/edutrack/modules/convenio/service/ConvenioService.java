@@ -4,6 +4,8 @@ package com.edutrack.modules.convenio.service;
 import com.edutrack.common.exception.BadRequestException;
 import com.edutrack.common.exception.ResourceNotFoundException;
 import com.edutrack.common.exception.UnauthorizedException;
+import com.edutrack.modules.convenio.dto.ConvenioDTO;
+import com.edutrack.modules.convenio.dto.ConvenioRequestDTO;
 import com.edutrack.modules.usuario.entity.Usuario;
 import com.edutrack.security.ControlAcceso;
 import com.edutrack.modules.convenio.entity.Convenio;
@@ -25,18 +27,71 @@ public class ConvenioService {
     private final ControlAcceso      controlAcceso;
 
     /** Coordinador: todos. Empresa: los suyos. Estudiante: solo activos (para elegir al postular). */
-    public List<Convenio> getAll() {
+    public List<ConvenioDTO> getAll() {
         Usuario u = controlAcceso.actual();
-        return switch (u.getRol()) {
+        List<Convenio> convenios = switch (u.getRol()) {
             case COORDINADOR -> convenioRepository.findAll();
             case EMPRESA     -> empresaRepository.findByUsuarioId(u.getId())
                     .map(e -> convenioRepository.findByEmpresaId(e.getId()))
                     .orElse(List.of());
             case ESTUDIANTE  -> convenioRepository.findByActivoTrue();
         };
+        return convenios.stream().map(ConvenioDTO::de).toList();
     }
 
-    public Convenio getById(Long id) {
+    public ConvenioDTO getById(Long id) {
+        return ConvenioDTO.de(getVisible(id));
+    }
+
+    public List<ConvenioDTO> getByEmpresa(Long empresaId) {
+        return convenioRepository.findByEmpresaId(empresaId).stream().map(ConvenioDTO::de).toList();
+    }
+
+    public List<ConvenioDTO> getPorVencer() {
+        return convenioRepository.findConveniosPorVencer(
+                LocalDate.now(),
+                LocalDate.now().plusDays(30)
+        ).stream().map(ConvenioDTO::de).toList();
+    }
+
+    public ConvenioDTO create(ConvenioRequestDTO dto) {
+        validarFechas(dto);
+        var empresa = empresaRepository.findById(dto.getEmpresaId())
+                .orElseThrow(() -> new ResourceNotFoundException("Empresa no encontrada"));
+        Convenio convenio = Convenio.builder()
+                .empresa(empresa)
+                .descripcion(dto.getDescripcion())
+                .fechaInicio(dto.getFechaInicio())
+                .fechaFin(dto.getFechaFin())
+                .estado(EstadoConvenio.VIGENTE)
+                .activo(true)
+                .build();
+        return ConvenioDTO.de(convenioRepository.save(convenio));
+    }
+
+    public ConvenioDTO update(Long id, ConvenioRequestDTO dto) {
+        validarFechas(dto);
+        Convenio convenio = getVisible(id);
+        convenio.setDescripcion(dto.getDescripcion());
+        convenio.setFechaInicio(dto.getFechaInicio());
+        convenio.setFechaFin(dto.getFechaFin());
+        return ConvenioDTO.de(convenioRepository.save(convenio));
+    }
+
+    public void delete(Long id) {
+        if (!convenioRepository.existsById(id))
+            throw new ResourceNotFoundException("Convenio no encontrado");
+        convenioRepository.deleteById(id);
+    }
+
+    public ConvenioDTO toggleActivo(Long id) {
+        Convenio convenio = convenioRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Convenio no encontrado"));
+        convenio.setActivo(!convenio.getActivo());
+        return ConvenioDTO.de(convenioRepository.save(convenio));
+    }
+
+    private Convenio getVisible(Long id) {
         Convenio convenio = convenioRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Convenio no encontrado"));
         boolean visible = switch (controlAcceso.actual().getRol()) {
@@ -48,51 +103,9 @@ public class ConvenioService {
         return convenio;
     }
 
-    public List<Convenio> getByEmpresa(Long empresaId) {
-        return convenioRepository.findByEmpresaId(empresaId);
-    }
-
-    public List<Convenio> getPorVencer() {
-        return convenioRepository.findConveniosPorVencer(
-                LocalDate.now(),
-                LocalDate.now().plusDays(30)
-        );
-    }
-
-    public Convenio create(Convenio convenio) {
-        if (convenio.getFechaFin().isBefore(convenio.getFechaInicio())) {
+    private void validarFechas(ConvenioRequestDTO dto) {
+        if (dto.getFechaFin().isBefore(dto.getFechaInicio())) {
             throw new BadRequestException("La fecha de fin no puede ser anterior a la fecha de inicio");
         }
-        if (convenio.getEmpresa() == null || convenio.getEmpresa().getId() == null) {
-            throw new BadRequestException("Debe especificar una empresa");
-        }
-        var empresa = empresaRepository.findById(convenio.getEmpresa().getId())
-                .orElseThrow(() -> new ResourceNotFoundException("Empresa no encontrada"));
-        convenio.setEmpresa(empresa);
-        convenio.setEstado(EstadoConvenio.VIGENTE);
-        // @Builder.Default no aplica al deserializar el JSON: sin esto "activo" llega null
-        convenio.setActivo(true);
-        return convenioRepository.save(convenio);
     }
-
-    public Convenio update(Long id, Convenio datos) {
-        Convenio convenio = getById(id);
-        convenio.setDescripcion(datos.getDescripcion());
-        convenio.setFechaInicio(datos.getFechaInicio());
-        convenio.setFechaFin(datos.getFechaFin());
-        return convenioRepository.save(convenio);
-    }
-
-    public void delete(Long id) {
-    if (!convenioRepository.existsById(id))
-        throw new ResourceNotFoundException("Convenio no encontrado");
-    convenioRepository.deleteById(id);
-}
-
-    public Convenio toggleActivo(Long id) {
-    Convenio convenio = convenioRepository.findById(id)
-            .orElseThrow(() -> new ResourceNotFoundException("Convenio no encontrado"));
-    convenio.setActivo(!convenio.getActivo());
-    return convenioRepository.save(convenio);
-}
 }

@@ -26,6 +26,12 @@ public class ControlAcceso {
         return u;
     }
 
+    /** Rol del usuario autenticado, o null si no hay sesión (no lanza excepción). */
+    public Rol rolActualONull() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        return (auth != null && auth.getPrincipal() instanceof Usuario u) ? u.getRol() : null;
+    }
+
     public boolean esRol(Rol rol) {
         return actual().getRol() == rol;
     }

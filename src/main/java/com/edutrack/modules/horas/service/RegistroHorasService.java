@@ -1,6 +1,7 @@
 package com.edutrack.modules.horas.service;
 // Lógica: acumula horas y dispara alerta al llegar al mínimo
 import com.edutrack.common.exception.BadRequestException;
+import com.edutrack.modules.horas.dto.RegistroHorasResponseDTO;
 import com.edutrack.common.exception.ResourceNotFoundException;
 import com.edutrack.modules.horas.dto.RegistroHorasDTO;
 import com.edutrack.modules.horas.entity.RegistroHoras;
@@ -29,9 +30,9 @@ public class RegistroHorasService {
     private final InstitucionService      institucionService;
     private final ControlAcceso           controlAcceso;
 
-    public List<RegistroHoras> getBySolicitud(Long solicitudId) {
+    public List<RegistroHorasResponseDTO> getBySolicitud(Long solicitudId) {
         controlAcceso.verificarLectura(getSolicitud(solicitudId));
-        return horasRepository.findBySolicitudId(solicitudId);
+        return horasRepository.findBySolicitudId(solicitudId).stream().map(RegistroHorasResponseDTO::de).toList();
     }
 
     public Map<String, Integer> getTotalHoras(Long solicitudId) {
@@ -40,7 +41,7 @@ public class RegistroHorasService {
         return Map.of("total", total);
     }
 
-    public RegistroHoras registrar(RegistroHorasDTO dto) {
+    public RegistroHorasResponseDTO registrar(RegistroHorasDTO dto) {
         Solicitud solicitud = getSolicitud(dto.getSolicitudId());
         controlAcceso.verificarEstudianteDe(solicitud);
 
@@ -84,7 +85,7 @@ public class RegistroHorasService {
             );
         }
 
-        return saved;
+        return RegistroHorasResponseDTO.de(saved);
     }
 
     public void eliminar(Long id) {
