@@ -1,5 +1,7 @@
 package com.edutrack.modules.notificacion.controller;
 
+import com.edutrack.common.exception.ResourceNotFoundException;
+import com.edutrack.common.exception.UnauthorizedException;
 import com.edutrack.common.response.ApiResponse;
 import com.edutrack.modules.notificacion.entity.Notificacion;
 import com.edutrack.modules.notificacion.repository.NotificacionRepository;
@@ -35,11 +37,16 @@ public class NotificacionController {
     }
 
     @PatchMapping("/{id}/leer")
-    public ResponseEntity<ApiResponse<Void>> marcarLeida(@PathVariable Long id) {
-        notificacionRepository.findById(id).ifPresent(n -> {
-            n.setLeida(true);
-            notificacionRepository.save(n);
-        });
+    public ResponseEntity<ApiResponse<Void>> marcarLeida(
+            @PathVariable Long id,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        Notificacion n = notificacionRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Notificación no encontrada"));
+        if (!n.getUsuario().getEmail().equals(userDetails.getUsername())) {
+            throw new UnauthorizedException("Solo puedes marcar tus propias notificaciones");
+        }
+        n.setLeida(true);
+        notificacionRepository.save(n);
         return ResponseEntity.ok(ApiResponse.ok("Notificación marcada como leída", null));
     }
 

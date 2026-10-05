@@ -175,6 +175,7 @@ public class EmailService {
             case "RECHAZADA"  -> "Tu solicitud en <strong>" + empresa + "</strong> fue <strong style='color:#dc2626;'>rechazada</strong>. Puedes enviar una nueva solicitud.";
             case "EN_CURSO"   -> "Tu práctica en <strong>" + empresa + "</strong> ha <strong style='color:#1a56db;'>iniciado formalmente</strong>. ¡Mucho éxito!";
             case "FINALIZADA" -> "Tu práctica en <strong>" + empresa + "</strong> ha <strong>finalizado</strong>. Recuerda completar la evaluación.";
+            case "CANCELADA"  -> "Tu práctica en <strong>" + empresa + "</strong> fue <strong style='color:#dc2626;'>cancelada</strong> por la coordinación antes de completar las horas requeridas.";
             default           -> "El estado de tu solicitud cambió a: <strong>" + estado + "</strong>.";
         };
 
@@ -183,6 +184,7 @@ public class EmailService {
             case "RECHAZADA"  -> new String[]{"ℹ️ Solicitud no aprobada", "No te desanimes, puedes postular a otras empresas disponibles.", "#fef2f2", "#dc2626"};
             case "EN_CURSO"   -> new String[]{"🚀 ¡Práctica iniciada!", "Recuerda registrar tus horas semanalmente en EduTrack.", "#eff6ff", "#1a56db"};
             case "FINALIZADA" -> new String[]{"🎓 Práctica finalizada", "Completa la evaluación final para cerrar tu expediente.", "#f5f3ff", "#7c3aed"};
+            case "CANCELADA"  -> new String[]{"⛔ Práctica cancelada", "Comunícate con tu coordinación para conocer el motivo y los siguientes pasos.", "#fef2f2", "#dc2626"};
             default           -> new String[]{"📋 Estado actualizado", "Ingresa a EduTrack para más detalles.", "#f8fafc", "#6b7280"};
         };
 

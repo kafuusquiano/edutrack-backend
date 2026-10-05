@@ -11,6 +11,7 @@ import com.edutrack.modules.usuario.entity.Usuario;
 import com.edutrack.modules.usuario.repository.CodigoVerificacionRepository;
 import com.edutrack.modules.usuario.repository.UsuarioRepository;
 import com.edutrack.common.service.CloudinaryService;
+import com.edutrack.security.ControlAcceso;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Async;
@@ -34,6 +35,7 @@ public class UsuarioService {
     private final EmailService                 emailService;
     private final PasswordEncoder              passwordEncoder;
     private final CloudinaryService            cloudinaryService;
+    private final ControlAcceso                controlAcceso;
 
     private static final String TIPO_CAMBIO_PASSWORD = "CAMBIO_PASSWORD";
 
@@ -71,6 +73,7 @@ public class UsuarioService {
 
     @Transactional
     public UsuarioDTO update(Long id, UsuarioRequestDTO datos) {
+        controlAcceso.verificarMismoUsuario(id);
         Usuario u = getEntidadById(id);
         u.setNombre(datos.getNombre());
         u.setCarrera(datos.getCarrera());
@@ -150,6 +153,7 @@ public class UsuarioService {
 
     @Transactional
     public UsuarioDTO actualizarFoto(Long id, MultipartFile file) {
+        controlAcceso.verificarMismoUsuario(id);
         Usuario u = getEntidadById(id);
         if (u.getFotoPerfil() != null) {
             cloudinaryService.eliminarFoto(id);
@@ -161,6 +165,7 @@ public class UsuarioService {
 
     @Transactional
     public UsuarioDTO eliminarFoto(Long id) {
+        controlAcceso.verificarMismoUsuario(id);
         Usuario u = getEntidadById(id);
         if (u.getFotoPerfil() != null) {
             cloudinaryService.eliminarFoto(id);

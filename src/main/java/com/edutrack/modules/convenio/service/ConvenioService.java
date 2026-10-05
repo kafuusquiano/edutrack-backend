@@ -3,6 +3,9 @@ package com.edutrack.modules.convenio.service;
 
 import com.edutrack.common.exception.BadRequestException;
 import com.edutrack.common.exception.ResourceNotFoundException;
+import com.edutrack.common.exception.UnauthorizedException;
+import com.edutrack.modules.usuario.entity.Usuario;
+import com.edutrack.security.ControlAcceso;
 import com.edutrack.modules.convenio.entity.Convenio;
 import com.edutrack.modules.convenio.entity.EstadoConvenio;
 import com.edutrack.modules.convenio.repository.ConvenioRepository;
@@ -19,14 +22,30 @@ public class ConvenioService {
 
     private final ConvenioRepository convenioRepository;
     private final EmpresaRepository  empresaRepository;
+    private final ControlAcceso      controlAcceso;
 
+    /** Coordinador: todos. Empresa: los suyos. Estudiante: solo activos (para elegir al postular). */
     public List<Convenio> getAll() {
-    return convenioRepository.findAll(); 
+        Usuario u = controlAcceso.actual();
+        return switch (u.getRol()) {
+            case COORDINADOR -> convenioRepository.findAll();
+            case EMPRESA     -> empresaRepository.findByUsuarioId(u.getId())
+                    .map(e -> convenioRepository.findByEmpresaId(e.getId()))
+                    .orElse(List.of());
+            case ESTUDIANTE  -> convenioRepository.findByActivoTrue();
+        };
     }
 
     public Convenio getById(Long id) {
-        return convenioRepository.findById(id)
+        Convenio convenio = convenioRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Convenio no encontrado"));
+        boolean visible = switch (controlAcceso.actual().getRol()) {
+            case COORDINADOR -> true;
+            case EMPRESA     -> controlAcceso.esUsuarioDeEmpresa(convenio.getEmpresa());
+            case ESTUDIANTE  -> Boolean.TRUE.equals(convenio.getActivo());
+        };
+        if (!visible) throw new UnauthorizedException("No tienes acceso a este convenio");
+        return convenio;
     }
 
     public List<Convenio> getByEmpresa(Long empresaId) {

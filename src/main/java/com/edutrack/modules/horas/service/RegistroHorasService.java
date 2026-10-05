@@ -10,6 +10,7 @@ import com.edutrack.modules.notificacion.service.NotificacionService;
 import com.edutrack.modules.solicitud.entity.EstadoSolicitud;
 import com.edutrack.modules.solicitud.entity.Solicitud;
 import com.edutrack.modules.solicitud.repository.SolicitudRepository;
+import com.edutrack.security.ControlAcceso;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -26,19 +27,22 @@ public class RegistroHorasService {
     private final SolicitudRepository     solicitudRepository;
     private final NotificacionService     notificacionService;
     private final InstitucionService      institucionService;
+    private final ControlAcceso           controlAcceso;
 
     public List<RegistroHoras> getBySolicitud(Long solicitudId) {
+        controlAcceso.verificarLectura(getSolicitud(solicitudId));
         return horasRepository.findBySolicitudId(solicitudId);
     }
 
     public Map<String, Integer> getTotalHoras(Long solicitudId) {
+        controlAcceso.verificarLectura(getSolicitud(solicitudId));
         Integer total = horasRepository.sumHorasBySolicitudId(solicitudId);
         return Map.of("total", total);
     }
 
     public RegistroHoras registrar(RegistroHorasDTO dto) {
-        Solicitud solicitud = solicitudRepository.findById(dto.getSolicitudId())
-                .orElseThrow(() -> new ResourceNotFoundException("Solicitud no encontrada"));
+        Solicitud solicitud = getSolicitud(dto.getSolicitudId());
+        controlAcceso.verificarEstudianteDe(solicitud);
 
         if (solicitud.getEstado() != EstadoSolicitud.EN_CURSO &&
             solicitud.getEstado() != EstadoSolicitud.APROBADA) {
@@ -84,9 +88,14 @@ public class RegistroHorasService {
     }
 
     public void eliminar(Long id) {
-        if (!horasRepository.existsById(id)) {
-            throw new ResourceNotFoundException("Registro no encontrado");
-        }
-        horasRepository.deleteById(id);
+        RegistroHoras registro = horasRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Registro no encontrado"));
+        controlAcceso.verificarEstudianteDe(registro.getSolicitud());
+        horasRepository.delete(registro);
+    }
+
+    private Solicitud getSolicitud(Long solicitudId) {
+        return solicitudRepository.findById(solicitudId)
+                .orElseThrow(() -> new ResourceNotFoundException("Solicitud no encontrada"));
     }
 }

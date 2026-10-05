@@ -2,6 +2,7 @@ package com.edutrack.modules.empresa.controller;
 // Endpoints CRUD de empresas
 
 import com.edutrack.common.exception.ResourceNotFoundException;
+import org.springframework.security.access.prepost.PreAuthorize;
 import com.edutrack.common.response.ApiResponse;
 import com.edutrack.modules.empresa.entity.Empresa;
 import com.edutrack.modules.empresa.service.EmpresaService;
@@ -34,6 +35,7 @@ public class EmpresaController {
     }
 
     // ── Rutas específicas PRIMERO ──
+    @PreAuthorize("hasAuthority('EMPRESA_PROPIA')")
     @GetMapping("/mi-empresa")
     public ResponseEntity<ApiResponse<Empresa>> getMiEmpresa(
             @AuthenticationPrincipal UserDetails userDetails) {
@@ -42,6 +44,7 @@ public class EmpresaController {
         return ResponseEntity.ok(ApiResponse.ok(empresaService.getByUsuarioId(usuario.getId())));
     }
 
+    @PreAuthorize("hasAuthority('EMPRESA_PROPIA')")
     @PutMapping("/mi-empresa")
     public ResponseEntity<ApiResponse<Empresa>> updateMiEmpresa(
             @AuthenticationPrincipal UserDetails userDetails,
@@ -59,17 +62,20 @@ public class EmpresaController {
         return ResponseEntity.ok(ApiResponse.ok(empresaService.getById(id)));
     }
 
+    @PreAuthorize("hasAuthority('EMPRESA_GESTIONAR')")
     @PostMapping
     public ResponseEntity<ApiResponse<Empresa>> create(@RequestBody Empresa empresa) {
         return ResponseEntity.ok(ApiResponse.ok("Empresa registrada", empresaService.create(empresa)));
     }
 
+    @PreAuthorize("hasAuthority('EMPRESA_GESTIONAR')")
     @PutMapping("/{id}")
     public ResponseEntity<ApiResponse<Empresa>> update(
             @PathVariable Long id, @RequestBody Empresa datos) {
         return ResponseEntity.ok(ApiResponse.ok("Empresa actualizada", empresaService.update(id, datos)));
     }
 
+    @PreAuthorize("hasAuthority('EMPRESA_GESTIONAR')")
     @DeleteMapping("/{id}")
     public ResponseEntity<ApiResponse<Void>> delete(@PathVariable Long id) {
         empresaService.delete(id);

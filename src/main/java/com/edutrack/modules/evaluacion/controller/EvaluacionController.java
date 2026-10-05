@@ -1,6 +1,7 @@
 package com.edutrack.modules.evaluacion.controller;
 // Endpoints para registrar evaluaciones bidireccionales
 import com.edutrack.common.response.ApiResponse;
+import org.springframework.security.access.prepost.PreAuthorize;
 import com.edutrack.modules.evaluacion.dto.EvaluacionDTO;
 import com.edutrack.modules.evaluacion.entity.Evaluacion;
 import com.edutrack.modules.evaluacion.service.EvaluacionService;
@@ -25,6 +26,7 @@ public class EvaluacionController {
                 evaluacionService.getBySolicitud(solicitudId)));
     }
 
+    @PreAuthorize("hasAuthority('EVALUACION_CREAR')")
     @PostMapping
     public ResponseEntity<ApiResponse<Evaluacion>> create(
             @Valid @RequestBody EvaluacionDTO dto) {

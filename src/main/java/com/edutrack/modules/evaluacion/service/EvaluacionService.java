@@ -4,6 +4,9 @@ import com.edutrack.common.exception.BadRequestException;
 import com.edutrack.common.exception.ResourceNotFoundException;
 import com.edutrack.modules.evaluacion.dto.EvaluacionDTO;
 import com.edutrack.modules.evaluacion.entity.Evaluacion;
+import com.edutrack.modules.evaluacion.entity.TipoEvaluacion;
+import com.edutrack.modules.solicitud.entity.EstadoSolicitud;
+import com.edutrack.security.ControlAcceso;
 import com.edutrack.modules.evaluacion.repository.EvaluacionRepository;
 import com.edutrack.modules.solicitud.entity.Solicitud;
 import com.edutrack.modules.solicitud.repository.SolicitudRepository;
@@ -19,14 +22,27 @@ public class EvaluacionService {
 
     private final EvaluacionRepository evaluacionRepository;
     private final SolicitudRepository  solicitudRepository;
+    private final ControlAcceso        controlAcceso;
 
     public List<Evaluacion> getBySolicitud(Long solicitudId) {
+        controlAcceso.verificarLectura(solicitudRepository.findById(solicitudId)
+                .orElseThrow(() -> new ResourceNotFoundException("Solicitud no encontrada")));
         return evaluacionRepository.findBySolicitudId(solicitudId);
     }
 
     public Evaluacion create(EvaluacionDTO dto) {
         Solicitud solicitud = solicitudRepository.findById(dto.getSolicitudId())
                 .orElseThrow(() -> new ResourceNotFoundException("Solicitud no encontrada"));
+
+        // Cada evaluación la emite la parte evaluadora: empresa → estudiante, estudiante → empresa
+        if (dto.getTipo() == TipoEvaluacion.EMPRESA_A_ESTUDIANTE) {
+            controlAcceso.verificarEmpresaDe(solicitud);
+        } else {
+            controlAcceso.verificarEstudianteDe(solicitud);
+        }
+        if (solicitud.getEstado() != EstadoSolicitud.FINALIZADA) {
+            throw new BadRequestException("Solo se puede evaluar una práctica finalizada");
+        }
 
         // Verificar que no exista ya una evaluación del mismo tipo
         evaluacionRepository.findBySolicitudIdAndTipo(dto.getSolicitudId(), dto.getTipo())

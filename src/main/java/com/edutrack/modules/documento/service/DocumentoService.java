@@ -8,6 +8,7 @@ import com.edutrack.modules.documento.entity.Documento;
 import com.edutrack.modules.documento.entity.TipoDocumento;
 import com.edutrack.modules.documento.repository.DocumentoRepository;
 import com.edutrack.modules.solicitud.repository.SolicitudRepository;
+import com.edutrack.security.ControlAcceso;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -27,8 +28,11 @@ public class DocumentoService {
     private final DocumentoRepository documentoRepository;
     private final SolicitudRepository solicitudRepository;
     private final Cloudinary          cloudinary;
+    private final ControlAcceso       controlAcceso;
 
     public List<Documento> getBySolicitud(Long solicitudId) {
+        controlAcceso.verificarLectura(solicitudRepository.findById(solicitudId)
+                .orElseThrow(() -> new ResourceNotFoundException("Solicitud no encontrada")));
         return documentoRepository.findBySolicitudId(solicitudId);
     }
 
@@ -44,6 +48,7 @@ public class DocumentoService {
 
         var solicitud = solicitudRepository.findById(solicitudId)
                 .orElseThrow(() -> new ResourceNotFoundException("Solicitud no encontrada"));
+        controlAcceso.verificarEstudianteDe(solicitud);
 
         TipoDocumento tipo;
         try {
@@ -56,7 +61,8 @@ public class DocumentoService {
             Map uploadResult = cloudinary.uploader().upload(
                     archivo.getBytes(),
                     ObjectUtils.asMap(
-                            "folder",        "edutrack/documentos",
+                            // Carpeta por institución: los archivos de cada cliente quedan separados
+                            "folder",        "edutrack/inst-" + solicitud.getInstitucionId() + "/documentos",
                             "resource_type", "auto",
                             "type",          "upload",
                             "public_id",     "doc_" + solicitudId + "_" + System.currentTimeMillis()
@@ -85,6 +91,7 @@ public class DocumentoService {
     public void eliminarDocumento(Long id) {
         Documento doc = documentoRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Documento no encontrado"));
+        controlAcceso.verificarEstudianteDe(doc.getSolicitud());
 
         if (doc.getPublicId() != null && !doc.getPublicId().isBlank()) {
             try {

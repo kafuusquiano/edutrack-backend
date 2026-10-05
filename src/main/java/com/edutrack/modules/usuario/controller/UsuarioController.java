@@ -1,6 +1,7 @@
 package com.edutrack.modules.usuario.controller;
 
 import com.edutrack.common.response.ApiResponse;
+import org.springframework.security.access.prepost.PreAuthorize;
 import com.edutrack.modules.auth.dto.CambiarPasswordRequest;
 import com.edutrack.modules.usuario.dto.UsuarioDTO;
 import com.edutrack.modules.usuario.dto.UsuarioRequestDTO;
@@ -27,11 +28,13 @@ public class UsuarioController {
 
     // ─── Consultas ──────────────────────────────────────────────────────────
 
+    @PreAuthorize("hasAuthority('USUARIO_LISTAR')")
     @GetMapping
     public ResponseEntity<ApiResponse<List<UsuarioDTO>>> getAll() {
         return ResponseEntity.ok(ApiResponse.ok(usuarioService.getAll()));
     }
 
+    @PreAuthorize("hasAuthority('USUARIO_LISTAR')")
     @GetMapping("/rol/{rol}")
     public ResponseEntity<ApiResponse<List<UsuarioDTO>>> getByRol(@PathVariable Rol rol) {
         return ResponseEntity.ok(ApiResponse.ok(usuarioService.getByRol(rol)));

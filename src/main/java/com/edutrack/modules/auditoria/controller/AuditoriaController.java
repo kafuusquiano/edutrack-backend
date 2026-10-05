@@ -1,6 +1,7 @@
 package com.edutrack.modules.auditoria.controller;
 
 import com.edutrack.common.response.ApiResponse;
+import org.springframework.security.access.prepost.PreAuthorize;
 import com.edutrack.modules.auditoria.entity.LogAuditoria;
 import com.edutrack.modules.auditoria.service.AuditoriaService;
 import lombok.RequiredArgsConstructor;
@@ -10,6 +11,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 @RestController
+@PreAuthorize("hasAuthority('AUDITORIA_VER')")
 @RequestMapping("/api/auditoria")
 @RequiredArgsConstructor
 public class AuditoriaController {

@@ -1,0 +1,17 @@
+package com.edutrack.security;
+
+// Acciones del sistema. @PreAuthorize valida permisos, no roles: un rol nuevo solo se mapea en RolPermisos.
+public enum Permiso {
+    SOLICITUD_VER_TODAS,
+    SOLICITUD_CREAR,
+    SOLICITUD_CAMBIAR_ESTADO,
+    HORAS_REGISTRAR,
+    DOCUMENTO_SUBIR,
+    EVALUACION_CREAR,
+    CONVENIO_GESTIONAR,
+    EMPRESA_GESTIONAR,
+    EMPRESA_PROPIA,
+    USUARIO_LISTAR,
+    REPORTE_VER,
+    AUDITORIA_VER
+}

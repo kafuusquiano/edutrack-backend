@@ -12,6 +12,7 @@ import com.edutrack.modules.usuario.entity.Rol;
 import com.edutrack.modules.usuario.entity.Usuario;
 import com.edutrack.modules.usuario.repository.CodigoVerificacionRepository;
 import com.edutrack.modules.usuario.repository.UsuarioRepository;
+import com.edutrack.security.ControlAcceso;
 import com.edutrack.security.jwt.JwtUtils;
 import com.google.api.client.googleapis.auth.oauth2.GoogleIdToken;
 import com.google.api.client.googleapis.auth.oauth2.GoogleIdTokenVerifier;
@@ -45,6 +46,7 @@ public class AuthService {
     private final EmailService                 emailService;
     private final EmpresaRepository            empresaRepository;
     private final InstitucionService           institucionService;
+    private final ControlAcceso                controlAcceso;
 
     @Value("${google.client-id}")
     private String googleClientId;
@@ -133,6 +135,8 @@ public class AuthService {
         if (usuarioRepository.existsByEmail(request.getEmail())) {
             throw new BadRequestException("El correo ya está registrado");
         }
+
+        verificarRolRegistrable(request.getRol());
 
         // Sin sesión no hay institución en contexto: se asigna explícitamente
         Institucion institucion = institucionService.resolverParaRegistro(request.getCodigoInstitucion());
@@ -282,6 +286,10 @@ public class AuthService {
 
     @Transactional
     public AuthResponse completarPerfilGoogle(Long usuarioId, CompletarPerfilRequest request) {
+        // Solo el propio usuario (con el token recibido al entrar con Google) completa su perfil
+        controlAcceso.verificarMismoUsuario(usuarioId);
+        verificarRolRegistrable(request.getRol());
+
         Usuario usuario = usuarioRepository.findById(usuarioId)
                 .orElseThrow(() -> new BadRequestException("Usuario no encontrado"));
 
@@ -384,6 +392,13 @@ public class AuthService {
                 .email(email).codigo(codigo).tipo(TIPO_2FA)
                 .usado(false).expiraEn(LocalDateTime.now().plusMinutes(10)).build());
         enviar2FAAsync(email, codigo);
+    }
+
+    // Coordinadores (y futuros administradores) no se auto-registran: acceden a datos personales de terceros
+    private void verificarRolRegistrable(Rol rol) {
+        if (rol != Rol.ESTUDIANTE && rol != Rol.EMPRESA) {
+            throw new BadRequestException("Solo puedes registrarte como estudiante o empresa");
+        }
     }
 
     private String generarCodigo() {

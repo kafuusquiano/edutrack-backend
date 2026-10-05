@@ -1,6 +1,7 @@
 package com.edutrack.modules.solicitud.controller;
 // Endpoints del flujo de solicitud de prácticas
 import com.edutrack.common.response.ApiResponse;
+import org.springframework.security.access.prepost.PreAuthorize;
 import com.edutrack.modules.solicitud.dto.SolicitudDTO;
 import com.edutrack.modules.solicitud.dto.SolicitudRequestDTO;
 import com.edutrack.modules.solicitud.service.SolicitudService;
@@ -21,6 +22,7 @@ public class SolicitudController {
 
     private final SolicitudService solicitudService;
 
+    @PreAuthorize("hasAuthority('SOLICITUD_VER_TODAS')")
     @GetMapping
     public ResponseEntity<ApiResponse<List<SolicitudDTO>>> getAll() {
         return ResponseEntity.ok(ApiResponse.ok(solicitudService.getAll()));
@@ -31,6 +33,7 @@ public class SolicitudController {
         return ResponseEntity.ok(ApiResponse.ok(solicitudService.getMisSolicitudes(u.getUsername())));
     }
 
+    @PreAuthorize("hasAuthority('SOLICITUD_CREAR')")
     @PostMapping
     public ResponseEntity<ApiResponse<SolicitudDTO>> create(
             @Valid @RequestBody SolicitudRequestDTO dto,
@@ -38,6 +41,7 @@ public class SolicitudController {
         return ResponseEntity.ok(ApiResponse.ok("Solicitud creada", solicitudService.create(dto, u.getUsername())));
     }
 
+    @PreAuthorize("hasAuthority('SOLICITUD_CAMBIAR_ESTADO')")
     @PatchMapping("/{id}/estado")
     public ResponseEntity<ApiResponse<SolicitudDTO>> updateEstado(
             @PathVariable Long id,

@@ -1,6 +1,8 @@
 package com.edutrack.modules.usuario.entity;
 
 import com.edutrack.common.tenant.TenantEntity;
+import com.edutrack.security.RolPermisos;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.*;
 import org.springframework.security.core.GrantedAuthority;
@@ -8,6 +10,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 
@@ -29,6 +32,8 @@ public class Usuario extends TenantEntity implements UserDetails {
     @Column(nullable = false, unique = true)
     private String email;
 
+    // Nunca se serializa: Usuario viaja anidado en Empresa, Convenio, Notificacion, etc.
+    @JsonIgnore
     @Column(nullable = false)
     private String password;
 
@@ -66,7 +71,11 @@ public class Usuario extends TenantEntity implements UserDetails {
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
         if (rol == null) return List.of();
-        return List.of(new SimpleGrantedAuthority("ROLE_" + rol.name()));
+        // ROLE_X para hasRole() + cada permiso del rol para hasAuthority()
+        List<GrantedAuthority> authorities = new ArrayList<>();
+        authorities.add(new SimpleGrantedAuthority("ROLE_" + rol.name()));
+        RolPermisos.de(rol).forEach(p -> authorities.add(new SimpleGrantedAuthority(p.name())));
+        return authorities;
     }
 
     @Override public String getUsername()              { return email;    }

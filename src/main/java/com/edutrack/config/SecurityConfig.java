@@ -48,6 +48,8 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
 
                 .requestMatchers(
+                    // Despacho interno de errores: sin esto un 403/404 llega al cliente como 401 (y cierra la sesión)
+                    "/error",
                     "/api/auth/**",
                     "/actuator/health",
                     "/swagger-ui/**",
