@@ -33,6 +33,8 @@ public class EmpresaService {
         if (empresa.getRuc() != null && empresaRepository.existsByRuc(empresa.getRuc())) {
             throw new BadRequestException("Ya existe una empresa con ese RUC");
         }
+        // @Builder.Default no aplica al deserializar el JSON: sin esto "activa" llega null
+        empresa.setActiva(true);
         return empresaRepository.save(empresa);
     }
 

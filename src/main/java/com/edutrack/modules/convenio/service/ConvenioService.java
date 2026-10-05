@@ -51,6 +51,8 @@ public class ConvenioService {
                 .orElseThrow(() -> new ResourceNotFoundException("Empresa no encontrada"));
         convenio.setEmpresa(empresa);
         convenio.setEstado(EstadoConvenio.VIGENTE);
+        // @Builder.Default no aplica al deserializar el JSON: sin esto "activo" llega null
+        convenio.setActivo(true);
         return convenioRepository.save(convenio);
     }
 
