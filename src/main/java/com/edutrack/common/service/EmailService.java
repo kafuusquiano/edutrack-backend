@@ -1,6 +1,8 @@
 package com.edutrack.common.service;
 
 import jakarta.mail.MessagingException;
+import org.springframework.scheduling.annotation.Async;
+import com.edutrack.config.AsyncConfig;
 import org.springframework.web.util.HtmlUtils;
 import java.nio.charset.StandardCharsets;
 import java.net.URLEncoder;
@@ -20,6 +22,8 @@ import java.time.format.DateTimeFormatter;
 @Service
 @RequiredArgsConstructor
 @Slf4j
+// Todos los envíos van en segundo plano (ver AsyncConfig): la petición no espera al servidor SMTP
+@Async(AsyncConfig.CORREO_EXECUTOR)
 public class EmailService {
 
     private final JavaMailSender mailSender;

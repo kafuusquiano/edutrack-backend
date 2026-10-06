@@ -7,7 +7,6 @@ import com.edutrack.modules.solicitud.entity.Solicitud;
 import com.edutrack.modules.usuario.repository.UsuarioRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,7 +19,6 @@ public class NotificacionService {
     private final NotificacionRepository notificacionRepository;
     private final UsuarioRepository      usuarioRepository;
 
-    @Async
     public void notificarCambioEstado(Solicitud solicitud) {
         try {
             String email   = solicitud.getEstudiante().getEmail();
@@ -41,7 +39,6 @@ public class NotificacionService {
         }
     }
 
-    @Async
     public void notificarHorasCompletas(String email, String nombre, Long usuarioId) {
         try {
             emailService.enviarHorasCompletas(email, nombre);
@@ -55,7 +52,6 @@ public class NotificacionService {
         }
     }
 
-    @Async
     public void notificarConvenioVencimiento(String email, String nombreEmpresa,
                                               String fechaVencimiento, Long usuarioId) {
         try {

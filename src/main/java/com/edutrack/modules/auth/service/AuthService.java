@@ -21,7 +21,6 @@ import com.google.api.client.json.gson.GsonFactory;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.scheduling.annotation.Async;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -444,33 +443,28 @@ public class AuthService {
         return String.format("%06d", new SecureRandom().nextInt(1_000_000));
     }
 
-    // ─── Async ────────────────────────────────────────────────────────────────
+    // ─── Correos (EmailService los envía en segundo plano; aquí solo se registra el fallo) ───
 
-    @Async
     protected void enviarBienvenidaAsync(String email, String nombre, String rol) {
         try { emailService.enviarBienvenida(email, nombre, rol); }
         catch (Exception e) { log.warn("No se pudo enviar bienvenida: {}", e.getMessage()); }
     }
 
-    @Async
     protected void enviarVerificacionEmailAsync(String email, String codigo) {
         try { emailService.enviarCodigoVerificacion(email, codigo); }
         catch (Exception e) { log.warn("No se pudo enviar verificación: {}", e.getMessage()); }
     }
 
-    @Async
     protected void enviar2FAAsync(String email, String codigo) {
         try { emailService.enviarCodigo2FA(email, codigo); }
         catch (Exception e) { log.warn("No se pudo enviar 2FA: {}", e.getMessage()); }
     }
 
-    @Async
     protected void enviarCodigoRecuperacionAsync(String email, String codigo) {
         try { emailService.enviarCodigoRecuperacion(email, codigo); }
         catch (Exception e) { log.warn("No se pudo enviar recuperación: {}", e.getMessage()); }
     }
 
-    @Async
     protected void enviarPasswordCambiadoAsync(String email, String nombre) {
         try { emailService.enviarPasswordCambiado(email, nombre); }
         catch (Exception e) { log.warn("No se pudo enviar confirmación: {}", e.getMessage()); }

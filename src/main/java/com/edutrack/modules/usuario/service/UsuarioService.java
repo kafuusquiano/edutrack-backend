@@ -14,7 +14,6 @@ import com.edutrack.common.service.AlmacenamientoArchivos;
 import com.edutrack.security.ControlAcceso;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.scheduling.annotation.Async;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -175,9 +174,8 @@ public class UsuarioService {
         return toDTO(u);
     }
 
-    // ─── Async helpers ────────────────────────────────────────────────────────
+    // ─── Correos (EmailService los envía en segundo plano) ─────────────────────
 
-    @Async
     public void enviarPasswordCambiadoAsync(String email, String nombre) {
         try {
             emailService.enviarPasswordCambiado(email, nombre);
@@ -186,7 +184,6 @@ public class UsuarioService {
         }
     }
 
-    @Async
     public void enviar2FAToggleAsync(String email, String nombre, boolean activado) {
         try {
             emailService.enviar2FAToggle(email, nombre, activado);
