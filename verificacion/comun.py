@@ -4,6 +4,7 @@ Las suites llaman a la API real (backend corriendo) y consultan MySQL para prepa
 y leer códigos de invitación. Solo usan la librería estándar de Python.
 """
 import json
+import random
 import os
 import re
 import subprocess
@@ -14,6 +15,8 @@ from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent          # edutrack-backend/
 API = os.environ.get("EDUTRACK_API", "http://localhost:8081/api")
+# IP de prueba propia de cada ejecución: los límites por IP del backend viven en memoria durante 1 hora
+IP_EJECUCION = f"192.0.2.{random.randint(1, 254)}"
 MYSQL_BIN = os.environ.get("MYSQL_BIN", "mysql")
 
 
@@ -60,7 +63,7 @@ def sql(consulta):
 
 def llamar(metodo, ruta, token=None, cuerpo=None, extra=None):
     """Devuelve (status, cuerpo_json). Los errores HTTP no lanzan excepción. extra: cabeceras adicionales."""
-    cabeceras = {"Content-Type": "application/json", **(extra or {})}
+    cabeceras = {"Content-Type": "application/json", "X-Forwarded-For": IP_EJECUCION, **(extra or {})}
     if token:
         cabeceras["Authorization"] = "Bearer " + token
     req = urllib.request.Request(API + ruta, method=metodo, headers=cabeceras)

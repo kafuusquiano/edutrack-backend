@@ -2,6 +2,7 @@
 package com.edutrack.modules.auth.dto;
 
 import jakarta.validation.constraints.Email;
+import com.edutrack.security.PasswordSegura;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
@@ -14,7 +15,7 @@ public class ConfirmarRecuperacionRequest {
     @NotBlank
     private String codigo;
 
-    @NotBlank @Size(min = 6, message = "Mínimo 6 caracteres")
+    @NotBlank @PasswordSegura
     private String nuevaPassword;
 
     @NotBlank

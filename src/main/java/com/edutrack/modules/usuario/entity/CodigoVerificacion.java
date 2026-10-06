@@ -31,6 +31,11 @@ public class CodigoVerificacion {
     @Column(nullable = false)
     private LocalDateTime expiraEn;
 
+    // Fallos acumulados: al llegar al máximo el código queda invalidado (ver VerificadorCodigos)
+    @Column(nullable = false)
+    @Builder.Default
+    private Integer intentos = 0;
+
     @Column(nullable = false)
     private LocalDateTime creadoEn;
 

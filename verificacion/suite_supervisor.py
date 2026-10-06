@@ -27,12 +27,12 @@ def ejecutar(r):
     codigo = codigo_invitacion(EMAIL_SUP)
     incorrecto = "000000" if codigo != "000000" else "111111"
     r.check("activar con código incorrecto", 400, llamar("POST", "/auth/activar-invitacion",
-            cuerpo={"email": EMAIL_SUP, "codigo": incorrecto, "password": "super123"})[0])
+            cuerpo={"email": EMAIL_SUP, "codigo": incorrecto, "password": "Super123!"})[0])
     r.check("activar con código correcto", 200, llamar("POST", "/auth/activar-invitacion",
-            cuerpo={"email": EMAIL_SUP, "codigo": codigo, "password": "super123"})[0])
+            cuerpo={"email": EMAIL_SUP, "codigo": codigo, "password": "Super123!"})[0])
     r.check("activar dos veces", 400, llamar("POST", "/auth/activar-invitacion",
-            cuerpo={"email": EMAIL_SUP, "codigo": codigo, "password": "otra123"})[0])
-    t_sup, _, st, _ = login(EMAIL_SUP, "super123")
+            cuerpo={"email": EMAIL_SUP, "codigo": codigo, "password": "Otra1234!"})[0])
+    t_sup, _, st, _ = login(EMAIL_SUP, "Super123!")
     r.check("login del supervisor activado", 200, st)
 
     r.seccion("Supervisor sin asignación")
@@ -64,6 +64,6 @@ def ejecutar(r):
     st, cuerpo = llamar("PATCH", f"/empresas/mi-empresa/supervisores/{sup.get('id')}/activo", emp1)
     r.check("empresa1 desactiva al supervisor", (200, False), (st, (cuerpo.get("data") or {}).get("activo")))
     r.check("su token vigente pierde acceso", 401, llamar("GET", "/solicitudes/mis-solicitudes", t_sup)[0])
-    _, _, st, mensaje = login(EMAIL_SUP, "super123")
+    _, _, st, mensaje = login(EMAIL_SUP, "Super123!")
     r.check("login del desactivado", 400, st, mensaje)
     r.check("empresa2 desactiva supervisor ajeno", 404, llamar("PATCH", f"/empresas/mi-empresa/supervisores/{sup.get('id')}/activo", emp2)[0])

@@ -98,5 +98,5 @@ def ejecutar(r):
     notif_ajena = sql(f"SELECT id FROM notificaciones WHERE usuario_id = {u_coord.get('id')} LIMIT 1")
     r.check("estudiante marca notificación ajena", 403, llamar("PATCH", f"/notificaciones/{notif_ajena}/leer", est1)[0])
     st, cuerpo = llamar("POST", "/auth/register", cuerpo={
-        "nombre": "X", "email": "nuevo.coord@test.com", "password": "x12345678", "rol": "COORDINADOR"})
+        "nombre": "X", "email": "nuevo.coord@test.com", "password": "Segura123!", "rol": "COORDINADOR"})
     r.check("registro público como COORDINADOR", 400, st, cuerpo.get("message"))

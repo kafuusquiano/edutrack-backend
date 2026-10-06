@@ -59,6 +59,6 @@ def ejecutar(r):
     r.seccion("Token y registro")
     r.check("token inválido", 401, llamar("GET", "/solicitudes", "token-invalido")[0])
     st, cuerpo = llamar("POST", "/auth/register", cuerpo={
-        "nombre": "X", "email": "nadie@test.com", "password": "x12345678",
+        "nombre": "X", "email": "nadie@test.com", "password": "Segura123!",
         "rol": "ESTUDIANTE", "codigoInstitucion": "NOEXISTE"})
     r.check("registro con código de institución inexistente", 400, st, cuerpo.get("message"))

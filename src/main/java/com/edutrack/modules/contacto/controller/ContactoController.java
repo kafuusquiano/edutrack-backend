@@ -1,6 +1,7 @@
 package com.edutrack.modules.contacto.controller;
 // Endpoint público del formulario de contacto de la landing
 import com.edutrack.common.response.ApiResponse;
+import com.edutrack.common.util.IpCliente;
 import com.edutrack.modules.contacto.dto.ContactoRequestDTO;
 import com.edutrack.modules.contacto.service.ContactoService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -19,13 +20,8 @@ public class ContactoController {
     @PostMapping
     public ResponseEntity<ApiResponse<Void>> enviar(@Valid @RequestBody ContactoRequestDTO dto,
                                                     HttpServletRequest request) {
-        contactoService.recibir(dto, ipCliente(request));
+        contactoService.recibir(dto, IpCliente.de(request));
         return ResponseEntity.ok(ApiResponse.ok("Mensaje recibido", null));
     }
 
-    // Detrás del proxy de Railway la IP real llega en X-Forwarded-For
-    private String ipCliente(HttpServletRequest request) {
-        String reenviada = request.getHeader("X-Forwarded-For");
-        return (reenviada != null && !reenviada.isBlank()) ? reenviada.split(",")[0].trim() : request.getRemoteAddr();
-    }
 }

@@ -17,6 +17,7 @@ Solo usan la librería estándar de Python 3.10+.
 | `archivos` | Documentos privados en Cloudinary: formato real, acceso por permisos y borrado efectivo. **Usa la cuenta de Cloudinary del `.env`** (sube un PDF mínimo y lo elimina) |
 | `cv` | CV del estudiante: formato, quién puede verlo, directorio de talento, consentimiento, aviso de visita y borrado real. **Usa Cloudinary** |
 | `contacto` | Formulario público: validaciones, consentimiento, honeypot y límite de 5 mensajes por hora por IP |
+| `seguridad` | Política de contraseña, máximo 5 intentos por código, límites de login/registro/códigos, respuestas neutras, reemplazo de cuentas sin verificar y cierre de sesiones al cambiar la contraseña |
 
 ## Cómo ejecutarlas
 

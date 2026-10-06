@@ -86,16 +86,17 @@ public class UsuarioController {
     }
 
     @PostMapping("/cambiar-password")
-    public ResponseEntity<ApiResponse<Void>> cambiarPassword(
+    public ResponseEntity<ApiResponse<Map<String, String>>> cambiarPassword(
             @AuthenticationPrincipal UserDetails userDetails,
             @Valid @RequestBody CambiarPasswordRequest req) {
-        usuarioService.cambiarPassword(
+        // Las demás sesiones se cierran; esta sigue con el token nuevo
+        String token = usuarioService.cambiarPassword(
                 userDetails.getUsername(),
                 req.getCodigo(),
                 req.getNuevaPassword(),
                 req.getConfirmarPassword());
         return ResponseEntity.ok(
-                ApiResponse.ok("Contraseña actualizada correctamente", null));
+                ApiResponse.ok("Contraseña actualizada correctamente", Map.of("token", token)));
     }
 
      // ─── Activar / desactivar 2FA ────────────────────────────────────────────

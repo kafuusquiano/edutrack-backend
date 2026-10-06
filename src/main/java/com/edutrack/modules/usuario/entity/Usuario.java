@@ -71,6 +71,9 @@ public class Usuario extends TenantEntity implements UserDetails {
     @Column(updatable = false)
     private LocalDateTime creadoEn;
 
+    // Los tokens emitidos antes de esta fecha ya no son válidos (cambio o recuperación de contraseña)
+    private LocalDateTime passwordCambiadoEn;
+
     @PrePersist
     protected void onCreate() { creadoEn = LocalDateTime.now(); }
 

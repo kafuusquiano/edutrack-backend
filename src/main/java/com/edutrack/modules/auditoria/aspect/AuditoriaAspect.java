@@ -1,6 +1,7 @@
 package com.edutrack.modules.auditoria.aspect;
 // AOP: intercepta operaciones críticas y guarda log de auditoría
 import com.edutrack.modules.auditoria.entity.LogAuditoria;
+import com.edutrack.common.util.IpCliente;
 import com.edutrack.modules.auditoria.repository.LogAuditoriaRepository;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
@@ -67,12 +68,7 @@ public class AuditoriaAspect {
 
     private String getClientIp() {
         try {
-            ServletRequestAttributes attrs =
-                    (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
-            if (attrs == null) return "unknown";
-            HttpServletRequest request = attrs.getRequest();
-            String ip = request.getHeader("X-Forwarded-For");
-            return (ip != null && !ip.isEmpty()) ? ip.split(",")[0] : request.getRemoteAddr();
+            return IpCliente.actual();
         } catch (Exception e) {
             return "unknown";
         }

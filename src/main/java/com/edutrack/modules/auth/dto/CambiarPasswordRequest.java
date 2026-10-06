@@ -1,6 +1,7 @@
 package com.edutrack.modules.auth.dto;
 
 import jakarta.validation.constraints.NotBlank;
+import com.edutrack.security.PasswordSegura;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 
@@ -11,7 +12,7 @@ public class CambiarPasswordRequest {
     private String codigo;
 
     @NotBlank(message = "La nueva contraseña es obligatoria")
-    @Size(min = 6, message = "Mínimo 6 caracteres")
+    @PasswordSegura
     private String nuevaPassword;
 
     @NotBlank(message = "Debes confirmar la contraseña")

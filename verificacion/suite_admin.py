@@ -34,8 +34,8 @@ def ejecutar(r):
     r.check("admin invita coordinador (queda pendiente)", (200, True), (st, nuevo.get("pendiente")))
     r.check("desactivar una invitación pendiente", 400, llamar("PATCH", f"/admin/usuarios/{nuevo.get('id')}/activo", admin)[0])
     r.check("el coordinador nuevo activa su cuenta", 200, llamar("POST", "/auth/activar-invitacion", cuerpo={
-        "email": "coord.nuevo@test.com", "codigo": codigo_invitacion("coord.nuevo@test.com"), "password": "nuevo123"})[0])
-    t_nuevo, _, st, _ = login("coord.nuevo@test.com", "nuevo123")
+        "email": "coord.nuevo@test.com", "codigo": codigo_invitacion("coord.nuevo@test.com"), "password": "Nuevo123!"})[0])
+    t_nuevo, _, st, _ = login("coord.nuevo@test.com", "Nuevo123!")
     r.check("coordinador nuevo inicia sesión y ve solicitudes", (200, 200), (st, llamar("GET", "/solicitudes", t_nuevo)[0]))
     r.check("coordinador nuevo entra al panel admin", 403, llamar("GET", "/admin/usuarios", t_nuevo)[0])
 

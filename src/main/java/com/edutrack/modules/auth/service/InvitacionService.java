@@ -1,6 +1,8 @@
 package com.edutrack.modules.auth.service;
 // Alta de cuentas por invitación: la cuenta queda inactiva hasta que la persona elige su contraseña
 import com.edutrack.common.exception.BadRequestException;
+import java.time.Duration;
+import com.edutrack.security.LimitadorIntentos;
 import com.edutrack.common.service.EmailService;
 import com.edutrack.modules.empresa.entity.Empresa;
 import com.edutrack.modules.usuario.entity.CodigoVerificacion;
@@ -30,12 +32,18 @@ public class InvitacionService {
     private final CodigoVerificacionRepository codigoRepo;
     private final PasswordEncoder              passwordEncoder;
     private final EmailService                 emailService;
+    private final LimitadorIntentos            limitador;
+
+    private static final int INVITACIONES_POR_HORA = 30;
 
     /**
      * Crea la cuenta (inactiva, en la institución de quien invita) y envía el código por correo.
      * Se llama dentro de una petición autenticada: Hibernate asigna la institución del invitador.
      */
     public Usuario invitar(String nombre, String email, Rol rol, Empresa empresa, String invitadoPor) {
+        // Cada invitación envía un correo: se limita por quien invita para que no se use como spam
+        limitador.verificar("invitaciones:" + invitadoPor, INVITACIONES_POR_HORA, Duration.ofHours(1),
+                "Enviaste demasiadas invitaciones en la última hora. Inténtalo más tarde.");
         String emailNormalizado = email.trim().toLowerCase();
         Usuario usuario = Usuario.builder()
                 .nombre(nombre.trim())
@@ -66,9 +74,9 @@ public class InvitacionService {
         try {
             emailService.enviarInvitacion(emailNormalizado, usuario.getNombre(), codigo, rol, invitadoPor);
         } catch (Exception e) {
-            log.warn("No se pudo enviar la invitación a {}: {}", emailNormalizado, e.getMessage());
+            log.warn("No se pudo enviar la invitación (usuario {}): {}", usuario.getId(), e.getMessage());
         }
-        log.info("Invitación {} creada para {} por {}", rol, emailNormalizado, invitadoPor);
+        log.info("Invitación {} creada: usuario {}", rol, usuario.getId());
         return usuario;
     }
 

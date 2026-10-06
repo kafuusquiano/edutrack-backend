@@ -28,7 +28,9 @@ public class EmailService {
 
     private final JavaMailSender mailSender;
 
-    private static final String FROM_EMAIL = "kafuusquiano@gmail.com";
+    // Remitente configurable (MAIL_FROM); por defecto, la misma cuenta que autentica en el SMTP
+    @Value("${app.mail.from}")
+    private String remitente;
     private static final String FROM_NAME  = "EduTrack";
     // Base del frontend para los enlaces de los correos (ej. activar cuenta)
     @Value("${app.frontend-url:http://localhost:5173}")
@@ -116,7 +118,7 @@ public class EmailService {
               <p style='margin:0 0 6px;font-size:16px;'>%s <strong style="color:#1a56db;">¿Qué puedes hacer?</strong></p>
               <p style='margin:0;color:#6b7280;font-size:14px;line-height:1.5;'>%s</p>
             </div>
-            """.formatted(nombre, rolLabel, rolInfo[0], rolInfo[1]);
+            """.formatted(esc(nombre), rolLabel, rolInfo[0], rolInfo[1]);
 
         enviar(destinatario,
                "¡Bienvenido/a a EduTrack, " + nombre + "!",
@@ -135,7 +137,7 @@ public class EmailService {
             <p style='margin:0 0 20px;color:#374151;font-size:15px;line-height:1.6;'>
               Hola <strong>%s</strong>, tu contraseña fue actualizada correctamente el <strong>%s</strong>.
             </p>
-            """.formatted(nombre, fecha);
+            """.formatted(esc(nombre), fecha);
 
         enviar(destinatario,
                "Tu contraseña fue cambiada — EduTrack",
@@ -159,7 +161,7 @@ public class EmailService {
               Hola <strong>%s</strong>, la verificación en 2 pasos de tu cuenta
               ha sido <strong>%s</strong> exitosamente.
             </p>
-            """.formatted(nombre, estado);
+            """.formatted(esc(nombre), estado);
 
         enviar(destinatario,
                "Verificación en 2 pasos " + estado + " — EduTrack",
@@ -183,12 +185,14 @@ public class EmailService {
 
     public void enviarNotificacionSolicitud(String destinatario, String nombre,
                                              String estado, String empresa) {
+        // El nombre de la empresa lo escribe la empresa: se escapa antes de insertarlo en el HTML
+        String empresaHtml = esc(empresa);
         String textoEstado = switch (estado) {
-            case "APROBADA"   -> "Tu solicitud en <strong>" + empresa + "</strong> ha sido <strong style='color:#16a34a;'>aprobada</strong>. Pronto serás contactado para iniciar.";
-            case "RECHAZADA"  -> "Tu solicitud en <strong>" + empresa + "</strong> fue <strong style='color:#dc2626;'>rechazada</strong>. Puedes enviar una nueva solicitud.";
-            case "EN_CURSO"   -> "Tu práctica en <strong>" + empresa + "</strong> ha <strong style='color:#1a56db;'>iniciado formalmente</strong>. ¡Mucho éxito!";
-            case "FINALIZADA" -> "Tu práctica en <strong>" + empresa + "</strong> ha <strong>finalizado</strong>. Recuerda completar la evaluación.";
-            case "CANCELADA"  -> "Tu práctica en <strong>" + empresa + "</strong> fue <strong style='color:#dc2626;'>cancelada</strong> por la coordinación antes de completar las horas requeridas.";
+            case "APROBADA"   -> "Tu solicitud en <strong>" + empresaHtml + "</strong> ha sido <strong style='color:#16a34a;'>aprobada</strong>. Pronto serás contactado para iniciar.";
+            case "RECHAZADA"  -> "Tu solicitud en <strong>" + empresaHtml + "</strong> fue <strong style='color:#dc2626;'>rechazada</strong>. Puedes enviar una nueva solicitud.";
+            case "EN_CURSO"   -> "Tu práctica en <strong>" + empresaHtml + "</strong> ha <strong style='color:#1a56db;'>iniciado formalmente</strong>. ¡Mucho éxito!";
+            case "FINALIZADA" -> "Tu práctica en <strong>" + empresaHtml + "</strong> ha <strong>finalizado</strong>. Recuerda completar la evaluación.";
+            case "CANCELADA"  -> "Tu práctica en <strong>" + empresaHtml + "</strong> fue <strong style='color:#dc2626;'>cancelada</strong> por la coordinación antes de completar las horas requeridas.";
             default           -> "El estado de tu solicitud cambió a: <strong>" + estado + "</strong>.";
         };
 
@@ -208,7 +212,7 @@ public class EmailService {
             <p style='margin:0;color:#374151;font-size:15px;line-height:1.6;'>
               %s
             </p>
-            """.formatted(nombre, textoEstado);
+            """.formatted(esc(nombre), textoEstado);
 
         enviar(destinatario,
                "EduTrack — Tu solicitud fue actualizada",
@@ -230,7 +234,7 @@ public class EmailService {
               ¡Felicitaciones! Has completado las <strong>horas mínimas requeridas</strong>
               para tu práctica preprofesional. Este es un gran logro en tu formación académica.
             </p>
-            """.formatted(nombre);
+            """.formatted(esc(nombre));
 
         enviar(destinatario,
                "EduTrack — ¡Horas completadas!",
@@ -254,7 +258,7 @@ public class EmailService {
               Es necesario iniciar el proceso de renovación para garantizar la continuidad
               de los practicantes activos.
             </p>
-            """.formatted(nombreEmpresa, fechaVencimiento);
+            """.formatted(esc(nombreEmpresa), esc(fechaVencimiento));
 
         enviar(destinatario,
                "EduTrack — Convenio próximo a vencer",
@@ -288,8 +292,8 @@ public class EmailService {
         enviar(destinatario,
                "Te invitaron a EduTrack",
                buildEmail(
-                   "Hola " + nombre + ", te invitaron a EduTrack",
-                   "<strong>" + invitadoPor + "</strong> te dio acceso como <strong>" + rolLabel
+                   "Hola " + esc(nombre) + ", te invitaron a EduTrack",
+                   "<strong>" + esc(invitadoPor) + "</strong> te dio acceso como <strong>" + rolLabel
                        + "</strong>. Para activar tu cuenta, usa este código y elige tu contraseña.",
                    buildCodigo(codigo, "#1a56db", "#eff6ff", "#bfdbfe") + boton,
                    "<p style='margin:0 0 8px;color:#6b7280;font-size:13px;'>⏱ La invitación expira en <strong>48 horas</strong>.</p>" +
@@ -420,16 +424,27 @@ public class EmailService {
         try {
             MimeMessage message = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
-            helper.setFrom(FROM_EMAIL, FROM_NAME);
+            helper.setFrom(remitente, FROM_NAME);
             helper.setTo(destinatario);
             helper.setSubject(asunto);
             helper.setText(html, true);
             if (responderA != null) helper.setReplyTo(responderA);
             mailSender.send(message);
-            log.info("Email '{}' enviado a: {}", asunto, destinatario);
+            log.info("Email '{}' enviado a {}", asunto, enmascarar(destinatario));
         } catch (MessagingException | UnsupportedEncodingException e) {
-            log.error("Error enviando email a {}: {}", destinatario, e.getMessage());
+            log.error("Error enviando email a {}: {}", enmascarar(destinatario), e.getMessage());
             throw new RuntimeException("No se pudo enviar el correo");
         }
+    }
+
+    /** Escapa texto escrito por usuarios antes de insertarlo en el HTML del correo (evita inyección/phishing). */
+    private static String esc(String texto) {
+        return texto == null ? "" : HtmlUtils.htmlEscape(texto);
+    }
+
+    /** Para los logs: a***@dominio.com (el email completo es un dato personal). */
+    private static String enmascarar(String email) {
+        int arroba = email == null ? -1 : email.indexOf('@');
+        return arroba <= 0 ? "***" : email.charAt(0) + "***" + email.substring(arroba);
     }
 }

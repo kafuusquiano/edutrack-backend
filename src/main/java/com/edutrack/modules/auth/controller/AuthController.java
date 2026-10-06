@@ -56,7 +56,7 @@ public class AuthController {
     public ResponseEntity<ApiResponse<Void>> reenviarVerificacion(
             @RequestBody Map<String, String> body) {
         authService.reenviarVerificacionEmail(body.get("email"));
-        return ResponseEntity.ok(ApiResponse.ok("Código reenviado", null));
+        return ResponseEntity.ok(ApiResponse.ok("Si la cuenta existe y no está verificada, te enviamos un código nuevo", null));
     }
 
     // ── 2FA ──────────────────────────────────────────────────────────────────
@@ -93,7 +93,7 @@ public class AuthController {
     public ResponseEntity<ApiResponse<Void>> solicitarRecuperacion(
             @Valid @RequestBody RecuperarPasswordRequest req) {
         authService.solicitarRecuperacion(req.getEmail());
-        return ResponseEntity.ok(ApiResponse.ok("Código enviado", null));
+        return ResponseEntity.ok(ApiResponse.ok("Si el correo está registrado, te enviamos un código", null));
     }
 
     @PostMapping("/confirmar-recuperacion")

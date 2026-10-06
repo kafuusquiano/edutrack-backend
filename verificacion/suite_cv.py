@@ -22,6 +22,14 @@ def ejecutar(r):
     id_est1 = u_est1.get("id")
     archivo_cv = f"/cv/estudiante/{id_est1}/archivo"
 
+    # La suite reemplaza y luego borra el CV (también en Cloudinary): la restauración de la BD no puede
+    # devolver un archivo real borrado. Si la cuenta ya tiene uno subido a mano, no se toca.
+    previos = sql(f"SELECT COUNT(*) FROM curriculums WHERE usuario_id = {id_est1}")
+    if previos != "0":
+        r.check("precondición: estudiante1 sin CV (bórralo desde su perfil o usa otra cuenta para probar)",
+                "0", previos)
+        return
+
     r.seccion("Subida y formato")
     r.check("sin CV todavía", (200, None), (llamar("GET", "/cv/mio", est1)[0], llamar("GET", "/cv/mio", est1)[1].get("data")))
     r.check("HTML disfrazado de PDF", 400, subir("/cv", est1, {}, "cv.pdf", b"<html></html>", "application/pdf")[0])
@@ -44,7 +52,8 @@ def ejecutar(r):
     r.check("otra empresa (no postuló y está oculto)", 403, descargar(archivo_cv, emp2)[0])
     r.check("otro estudiante", 403, descargar(archivo_cv, est2)[0])
     descargar(archivo_cv, emp1)
-    avisos = sql(f"SELECT COUNT(*) FROM notificaciones WHERE usuario_id = {id_est1} AND mensaje LIKE '%vio tu CV'")
+    # Solo los de empresa1: puede haber avisos previos de otras empresas (pruebas a mano)
+    avisos = sql(f"SELECT COUNT(*) FROM notificaciones WHERE usuario_id = {id_est1} AND mensaje = 'Tech Solutions SAC vio tu CV'")
     r.check("el estudiante recibe 1 aviso (no uno por visita)", "1", avisos)
     st, cuerpo = llamar("GET", "/solicitudes/mis-solicitudes", emp1)
     sol2 = next((s for s in (cuerpo.get("data") or []) if s["id"] == 2), {})

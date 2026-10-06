@@ -1,6 +1,7 @@
 package com.edutrack.modules.auth.dto;
 // DTO de entrada para activar una cuenta invitada (código recibido por correo + contraseña elegida)
 import jakarta.validation.constraints.Email;
+import com.edutrack.security.PasswordSegura;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
@@ -9,6 +10,6 @@ import lombok.Data;
 public class ActivarInvitacionRequest {
     @NotBlank @Email private String email;
     @NotBlank private String codigo;
-    @NotBlank @Size(min = 6, message = "La contraseña debe tener al menos 6 caracteres")
+    @NotBlank @PasswordSegura
     private String password;
 }

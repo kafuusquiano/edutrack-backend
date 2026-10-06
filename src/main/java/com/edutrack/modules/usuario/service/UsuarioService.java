@@ -1,6 +1,10 @@
 package com.edutrack.modules.usuario.service;
 
 import com.edutrack.common.exception.BadRequestException;
+import java.time.Duration;
+import com.edutrack.security.jwt.JwtUtils;
+import com.edutrack.security.LimitadorIntentos;
+import com.edutrack.security.VerificadorCodigos;
 import com.edutrack.common.exception.ResourceNotFoundException;
 import com.edutrack.common.service.EmailService;
 import com.edutrack.modules.usuario.dto.UsuarioDTO;
@@ -35,6 +39,9 @@ public class UsuarioService {
     private final PasswordEncoder              passwordEncoder;
     private final AlmacenamientoArchivos       almacenamiento;
     private final ControlAcceso                controlAcceso;
+    private final VerificadorCodigos           verificador;
+    private final LimitadorIntentos            limitador;
+    private final JwtUtils                     jwtUtils;
 
     private static final String TIPO_CAMBIO_PASSWORD = "CAMBIO_PASSWORD";
 
@@ -88,6 +95,8 @@ public class UsuarioService {
     public void solicitarCodigoCambioPassword(String email) {
         usuarioRepository.findByEmail(email)
                 .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado"));
+        limitador.verificar("codigos:email:" + email, 5, Duration.ofHours(1),
+                "Ya enviamos varios códigos a este correo. Espera una hora antes de pedir otro.");
 
         codigoRepo.invalidarCodigos(email, TIPO_CAMBIO_PASSWORD);
 
@@ -102,38 +111,29 @@ public class UsuarioService {
                 .build());
 
         emailService.enviarCodigoVerificacion(email, codigo);
-        log.info("Código de cambio de password solicitado para: {}", email);
+        log.info("Código de cambio de contraseña solicitado");
     }
 
+    /**
+     * Cambia la contraseña y cierra las demás sesiones abiertas.
+     * Devuelve un token nuevo para que quien la cambió siga conectado.
+     */
     @Transactional
-    public void cambiarPassword(String email, String codigo,
-                                String nuevaPassword, String confirmarPassword) {
+    public String cambiarPassword(String email, String codigo,
+                                  String nuevaPassword, String confirmarPassword) {
         if (!nuevaPassword.equals(confirmarPassword)) {
             throw new BadRequestException("Las contraseñas no coinciden");
         }
-
-        CodigoVerificacion cv = codigoRepo
-                .findTopByEmailAndTipoAndUsadoFalseOrderByIdDesc(email, TIPO_CAMBIO_PASSWORD)
-                .orElseThrow(() -> new BadRequestException(
-                        "No hay un código activo. Solicita uno nuevo."));
-
-        if (LocalDateTime.now().isAfter(cv.getExpiraEn())) {
-            throw new BadRequestException("El código ha expirado. Solicita uno nuevo.");
-        }
-
-        if (!cv.getCodigo().equals(codigo)) {
-            throw new BadRequestException("Código incorrecto");
-        }
-
-        cv.setUsado(true);
-        codigoRepo.save(cv);
+        verificador.validarYConsumir(email, TIPO_CAMBIO_PASSWORD, codigo, "Solicita uno nuevo.");
 
         Usuario u = getEntidadByEmail(email);
         u.setPassword(passwordEncoder.encode(nuevaPassword));
+        u.setPasswordCambiadoEn(LocalDateTime.now());
         usuarioRepository.save(u);
 
         enviarPasswordCambiadoAsync(u.getEmail(), u.getNombre());
-        log.info("Password actualizado exitosamente para: {}", email);
+        log.info("Contraseña actualizada: usuario {}", u.getId());
+        return jwtUtils.generateToken(u.getEmail(), u.getInstitucionId());
     }
 
     // ─── Toggle 2FA ──────────────────────────────────────────────────────────
@@ -144,7 +144,7 @@ public class UsuarioService {
         u.setDosFactores(activar);
         usuarioRepository.save(u);
         enviar2FAToggleAsync(u.getEmail(), u.getNombre(), activar);
-        log.info("2FA {} para: {}", activar ? "activado" : "desactivado", email);
+        log.info("2FA {}", activar ? "activado" : "desactivado");
         return toDTO(u);
     }
 
@@ -180,7 +180,7 @@ public class UsuarioService {
         try {
             emailService.enviarPasswordCambiado(email, nombre);
         } catch (Exception e) {
-            log.warn("No se pudo enviar confirmación a {}: {}", email, e.getMessage());
+            log.warn("No se pudo enviar la confirmación de cambio de contraseña: {}", e.getMessage());
         }
     }
 
@@ -188,7 +188,7 @@ public class UsuarioService {
         try {
             emailService.enviar2FAToggle(email, nombre, activado);
         } catch (Exception e) {
-            log.warn("No se pudo enviar notificación 2FA a {}: {}", email, e.getMessage());
+            log.warn("No se pudo enviar la notificación de 2FA: {}", e.getMessage());
         }
     }
 

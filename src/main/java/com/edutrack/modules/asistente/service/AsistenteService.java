@@ -275,7 +275,7 @@ public class AsistenteService {
                     dto.setHoras(args.get("horas").asInt());
                     dto.setDescripcion(args.get("descripcion").asText());
                     var reg = horasService.registrar(dto);
-                    log.info("EduBot: horas registradas para {}", email);
+                    log.info("EduBot: horas registradas");
                     yield objectMapper.writeValueAsString(Map.of(
                             "exito",      true,
                             "registroId", reg.getId(),

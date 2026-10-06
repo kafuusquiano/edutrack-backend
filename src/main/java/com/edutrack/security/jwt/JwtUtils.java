@@ -53,6 +53,16 @@ public class JwtUtils {
                 .getSubject();
     }
 
+    /** Momento en que se emitió el token (para invalidarlo si luego se cambió la contraseña). */
+    public Date getEmisionFromToken(String token) {
+        return Jwts.parser()
+                .verifyWith(getKey())
+                .build()
+                .parseSignedClaims(token)
+                .getPayload()
+                .getIssuedAt();
+    }
+
     /** Institución del token, o null si es un token antiguo sin el claim. */
     public Long getInstitucionIdFromToken(String token) {
         Number id = Jwts.parser()
