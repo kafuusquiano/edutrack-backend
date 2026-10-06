@@ -9,4 +9,5 @@ import java.util.Optional;
 public interface ConversacionLecturaRepository extends JpaRepository<ConversacionLectura, Long> {
     Optional<ConversacionLectura> findByConversacionIdAndUsuarioId(Long conversacionId, Long usuarioId);
     List<ConversacionLectura> findByConversacionId(Long conversacionId);
+    List<ConversacionLectura> findByUsuarioId(Long usuarioId);
 }

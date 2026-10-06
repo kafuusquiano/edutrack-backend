@@ -1,6 +1,7 @@
 package com.edutrack.config;
 
 import com.edutrack.security.jwt.JwtAuthFilter;
+import com.edutrack.security.FiltroPlataforma;
 import com.edutrack.security.jwt.JwtEntryPoint;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
@@ -66,7 +67,9 @@ public class SecurityConfig {
 
                 .anyRequest().authenticated()
             )
-            .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
+            .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class)
+            // Se crea aquí (no como @Component) para que solo corra dentro de la cadena de seguridad
+            .addFilterAfter(new FiltroPlataforma(), JwtAuthFilter.class);
         return http.build();
     }
 

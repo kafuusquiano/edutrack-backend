@@ -8,4 +8,8 @@ import java.util.Optional;
 public interface InstitucionRepository extends JpaRepository<Institucion, Long> {
     Optional<Institucion> findByCodigoIgnoreCase(String codigo);
     List<Institucion> findByActivaTrue();
+    List<Institucion> findByActivaTrueAndEsPlataformaFalse();
+    List<Institucion> findByEsPlataformaFalseOrderByCreadoEnDesc();
+    Optional<Institucion> findFirstByEsPlataformaTrue();
+    boolean existsByCodigoIgnoreCase(String codigo);
 }

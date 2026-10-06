@@ -27,6 +27,18 @@ public class AuditoriaService {
         return logRepository.findByEntidadOrderByFechaDesc(entidad).stream().map(LogAuditoriaDTO::de).toList();
     }
 
+    /** Con la institución explícita (sesiones sin institución en contexto: plataforma, tareas programadas). */
+    public void registrarEnInstitucion(String usuario, String accion, String entidad, String detalle, Long institucionId) {
+        LogAuditoria log = LogAuditoria.builder()
+                .usuario(usuario)
+                .accion(accion)
+                .entidad(entidad)
+                .detalle(detalle)
+                .build();
+        log.setInstitucionId(institucionId);
+        logRepository.save(log);
+    }
+
     public void registrar(String usuario, String accion,
                           String entidad, String detalle, String ip) {
         LogAuditoria log = LogAuditoria.builder()

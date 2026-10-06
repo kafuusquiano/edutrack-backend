@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
 import java.util.Optional;
 
 public interface CodigoVerificacionRepository extends JpaRepository<CodigoVerificacion, Long> {
@@ -19,4 +20,6 @@ public interface CodigoVerificacionRepository extends JpaRepository<CodigoVerifi
     @Query("UPDATE CodigoVerificacion c SET c.usado = true " +
         "WHERE c.email = :email AND c.tipo = :tipo AND c.usado = false")
     void invalidarCodigos(@Param("email") String email, @Param("tipo") String tipo);
+
+    List<CodigoVerificacion> findByEmail(String email);
 }

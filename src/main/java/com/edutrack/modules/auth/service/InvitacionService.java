@@ -41,6 +41,14 @@ public class InvitacionService {
      * Se llama dentro de una petición autenticada: Hibernate asigna la institución del invitador.
      */
     public Usuario invitar(String nombre, String email, Rol rol, Empresa empresa, String invitadoPor) {
+        return invitar(nombre, email, rol, empresa, invitadoPor, null);
+    }
+
+    /**
+     * @param institucionId institución de la cuenta nueva cuando la invita la plataforma (sesión sin institución);
+     *                      null = la de quien invita (la asigna Hibernate)
+     */
+    public Usuario invitar(String nombre, String email, Rol rol, Empresa empresa, String invitadoPor, Long institucionId) {
         // Cada invitación envía un correo: se limita por quien invita para que no se use como spam
         limitador.verificar("invitaciones:" + invitadoPor, INVITACIONES_POR_HORA, Duration.ofHours(1),
                 "Enviaste demasiadas invitaciones en la última hora. Inténtalo más tarde.");
@@ -57,6 +65,7 @@ public class InvitacionService {
                 .dosFactores(false)
                 .proveedor("LOCAL")
                 .build();
+        if (institucionId != null) usuario.setInstitucionId(institucionId);
         try {
             // saveAndFlush: el email es único en toda la plataforma (también en otras instituciones,
             // que esta sesión no ve), así que el duplicado se detecta por la restricción de la BD
@@ -65,23 +74,36 @@ public class InvitacionService {
             throw new BadRequestException("Ya existe una cuenta con ese correo");
         }
 
-        codigoRepo.invalidarCodigos(emailNormalizado, TIPO_INVITACION);
-        String codigo = String.format("%06d", new SecureRandom().nextInt(1_000_000));
-        codigoRepo.save(CodigoVerificacion.builder()
-                .email(emailNormalizado).codigo(codigo).tipo(TIPO_INVITACION)
-                .usado(false).expiraEn(LocalDateTime.now().plusHours(HORAS_VALIDEZ)).build());
-
-        try {
-            emailService.enviarInvitacion(emailNormalizado, usuario.getNombre(), codigo, rol, invitadoPor);
-        } catch (Exception e) {
-            log.warn("No se pudo enviar la invitación (usuario {}): {}", usuario.getId(), e.getMessage());
-        }
+        enviarCodigo(usuario, invitadoPor);
         log.info("Invitación {} creada: usuario {}", rol, usuario.getId());
         return usuario;
     }
 
+    /** Nuevo código para una invitación todavía pendiente (el anterior deja de valer). */
+    public void reenviar(Usuario usuario, String invitadoPor) {
+        if (!esPendiente(usuario)) throw new BadRequestException("Esa cuenta ya fue activada");
+        limitador.verificar("invitaciones:" + invitadoPor, INVITACIONES_POR_HORA, Duration.ofHours(1),
+                "Enviaste demasiadas invitaciones en la última hora. Inténtalo más tarde.");
+        enviarCodigo(usuario, invitadoPor);
+    }
+
+    private void enviarCodigo(Usuario usuario, String invitadoPor) {
+        String email = usuario.getEmail();
+        codigoRepo.invalidarCodigos(email, TIPO_INVITACION);
+        String codigo = String.format("%06d", new SecureRandom().nextInt(1_000_000));
+        codigoRepo.save(CodigoVerificacion.builder()
+                .email(email).codigo(codigo).tipo(TIPO_INVITACION)
+                .usado(false).expiraEn(LocalDateTime.now().plusHours(HORAS_VALIDEZ)).build());
+        try {
+            emailService.enviarInvitacion(email, usuario.getNombre(), codigo, usuario.getRol(), invitadoPor);
+        } catch (Exception e) {
+            log.warn("No se pudo enviar la invitación (usuario {}): {}", usuario.getId(), e.getMessage());
+        }
+    }
+
     /** Una cuenta invitada que todavía no se activó (nunca eligió contraseña). */
     public static boolean esPendiente(Usuario u) {
-        return !Boolean.TRUE.equals(u.getEmailVerificado()) && !Boolean.TRUE.equals(u.getActivo());
+        return !Boolean.TRUE.equals(u.getEmailVerificado()) && !Boolean.TRUE.equals(u.getActivo())
+                && u.getEliminadoEn() == null;
     }
 }

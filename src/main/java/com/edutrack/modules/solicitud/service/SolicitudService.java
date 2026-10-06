@@ -68,6 +68,7 @@ public class SolicitudService {
             case SUPERVISOR_EMPRESA -> solicitudRepository.findBySupervisorId(u.getId())
                     .stream().map(this::toDTO).collect(Collectors.toList());
             case COORDINADOR, ADMIN_INSTITUCION -> getAll();
+            case PLATAFORMA -> List.of();   // la plataforma no ve prácticas
         };
     }
 
@@ -163,6 +164,7 @@ public class SolicitudService {
                         || (actual == EstadoSolicitud.EN_CURSO && nuevoEstado == EstadoSolicitud.FINALIZADA);
             }
             case ESTUDIANTE -> throw new UnauthorizedException("Los estudiantes no pueden cambiar el estado");
+            case PLATAFORMA -> throw new UnauthorizedException("La plataforma no gestiona prácticas");
         };
         if (!permitida) {
             throw new BadRequestException("No se puede pasar de " + actual + " a " + nuevoEstado);

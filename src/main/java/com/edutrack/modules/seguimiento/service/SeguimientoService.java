@@ -213,7 +213,7 @@ public class SeguimientoService {
             case EMPRESA -> yo.getEmpresa() == null ? List.of() : solicitudRepository.findByEmpresaId(yo.getEmpresa().getId());
             case SUPERVISOR_EMPRESA -> solicitudRepository.findBySupervisorId(yo.getId());
             case COORDINADOR, ADMIN_INSTITUCION -> solicitudRepository.findAll();
-            case ESTUDIANTE -> throw new UnauthorizedException("Solo para quien revisa");
+            case ESTUDIANTE, PLATAFORMA -> throw new UnauthorizedException("Solo para quien revisa");
         };
         if (practicas.isEmpty()) return List.of();
         return informeRepository.findBySolicitudIdInAndEstadoOrderBySemanaInicioAsc(

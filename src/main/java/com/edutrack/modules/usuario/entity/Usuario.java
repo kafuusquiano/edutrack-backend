@@ -74,6 +74,9 @@ public class Usuario extends TenantEntity implements UserDetails {
     // Los tokens emitidos antes de esta fecha ya no son válidos (cambio o recuperación de contraseña)
     private LocalDateTime passwordCambiadoEn;
 
+    // La cuenta se eliminó a pedido del titular: sus datos personales se anonimizaron (derechos ARCO)
+    private LocalDateTime eliminadoEn;
+
     @PrePersist
     protected void onCreate() { creadoEn = LocalDateTime.now(); }
 

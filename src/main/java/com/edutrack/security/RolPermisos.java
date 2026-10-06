@@ -24,7 +24,9 @@ public final class RolPermisos {
             Rol.SUPERVISOR_EMPRESA, EnumSet.of(
                     SOLICITUD_CAMBIAR_ESTADO, EVALUACION_CREAR, AVISO_ENVIAR, HORAS_REVISAR),
             Rol.COORDINADOR, COORDINACION,
-            Rol.ADMIN_INSTITUCION, union(COORDINACION, EnumSet.of(USUARIO_GESTIONAR, INSTITUCION_CONFIGURAR))
+            Rol.ADMIN_INSTITUCION, union(COORDINACION, EnumSet.of(USUARIO_GESTIONAR, INSTITUCION_CONFIGURAR)),
+            // Solo administra instituciones: no ve prácticas, estudiantes ni empresas (ver FiltroPlataforma)
+            Rol.PLATAFORMA, EnumSet.of(PLATAFORMA_GESTIONAR)
     );
 
     private RolPermisos() {}

@@ -14,6 +14,7 @@ import suite_admin
 import suite_aislamiento
 import suite_archivos
 import suite_ciclo
+import suite_plataforma
 import suite_comunicacion
 import suite_contacto
 import suite_cv
@@ -22,7 +23,7 @@ import suite_permisos
 import suite_seguridad
 import suite_supervisor
 
-SUITES = [suite_aislamiento, suite_permisos, suite_dtos, suite_supervisor, suite_admin, suite_archivos, suite_cv, suite_contacto, suite_seguridad, suite_comunicacion, suite_ciclo]
+SUITES = [suite_aislamiento, suite_permisos, suite_dtos, suite_supervisor, suite_admin, suite_archivos, suite_cv, suite_contacto, suite_seguridad, suite_comunicacion, suite_ciclo, suite_plataforma]
 
 USUARIOS_SEEDER = ["admin@edutrack.com", "coordinador@edutrack.com", "empresa1@test.com", "empresa2@test.com",
                    "estudiante1@test.com", "estudiante2@test.com", "estudiante3@test.com"]

@@ -13,6 +13,8 @@ import java.util.List;
 
 public interface MensajeRepository extends JpaRepository<Mensaje, Long> {
 
+    List<Mensaje> findByAutorIdOrderByIdAsc(Long autorId);
+
     /** Página de mensajes anteriores a un id (el chat carga hacia atrás), del más nuevo al más viejo. */
     List<Mensaje> findByConversacionIdAndIdLessThanOrderByIdDesc(Long conversacionId, Long antesDe, Pageable pagina);
 

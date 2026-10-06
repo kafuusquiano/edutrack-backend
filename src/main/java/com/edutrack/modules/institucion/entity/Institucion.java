@@ -33,6 +33,14 @@ public class Institucion {
     @Builder.Default
     private Boolean activa = true;
 
+    // Institución interna que aloja las cuentas de la plataforma: no admite registros ni aparece en los listados
+    @Column(nullable = false)
+    @Builder.Default
+    private Boolean esPlataforma = false;
+
+    // Contacto comercial de la institución (lo gestiona la plataforma)
+    private String contactoEmail;
+
     @Column(updatable = false)
     private LocalDateTime creadoEn;
 

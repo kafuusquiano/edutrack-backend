@@ -93,6 +93,7 @@ public class CurriculumService {
                         && solicitudRepository.existsByEstudianteIdAndEmpresaId(estudianteId, u.getEmpresa().getId()));
             case SUPERVISOR_EMPRESA -> Boolean.TRUE.equals(cv.getVisibleEmpresas())
                     || solicitudRepository.existsByEstudianteIdAndSupervisorId(estudianteId, u.getId());
+            case PLATAFORMA -> false;
         };
         if (!permitido) throw new UnauthorizedException("No tienes acceso a este CV");
 

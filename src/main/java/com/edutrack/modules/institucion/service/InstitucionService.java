@@ -25,8 +25,9 @@ public class InstitucionService {
                 .orElseThrow(() -> new ResourceNotFoundException("Institución no encontrada"));
     }
 
+    /** Instituciones clientes activas (para las tareas programadas; sin la interna de la plataforma). */
     public List<Institucion> getActivas() {
-        return institucionRepository.findByActivaTrue();
+        return institucionRepository.findByActivaTrueAndEsPlataformaFalse();
     }
 
     /** Resuelve la institución en el registro: por código, o la de por defecto si no se indicó. */
@@ -36,6 +37,7 @@ public class InstitucionService {
             throw new BadRequestException("El código de institución es obligatorio");
         }
         Institucion institucion = institucionRepository.findByCodigoIgnoreCase(buscado)
+                .filter(i -> !Boolean.TRUE.equals(i.getEsPlataforma()))
                 .orElseThrow(() -> new BadRequestException("Código de institución inválido"));
         if (!Boolean.TRUE.equals(institucion.getActiva())) {
             throw new BadRequestException("La institución no está activa");

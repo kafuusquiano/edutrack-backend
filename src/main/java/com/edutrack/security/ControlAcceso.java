@@ -49,6 +49,7 @@ public class ControlAcceso {
             case ESTUDIANTE         -> esEstudianteDe(u, s);
             case EMPRESA            -> esAdminEmpresaDe(u, s);
             case SUPERVISOR_EMPRESA -> esSupervisorDe(u, s);
+            case PLATAFORMA         -> false;   // la plataforma no accede a datos de las prácticas
         };
         if (!permitido) throw new UnauthorizedException("No tienes acceso a esta solicitud");
     }

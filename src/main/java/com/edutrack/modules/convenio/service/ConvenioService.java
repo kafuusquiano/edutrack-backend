@@ -36,6 +36,7 @@ public class ConvenioService {
             case EMPRESA, SUPERVISOR_EMPRESA -> u.getEmpresa() == null ? List.of()
                     : convenioRepository.findByEmpresaId(u.getEmpresa().getId());
             case ESTUDIANTE  -> convenioRepository.findByActivoTrue();
+            case PLATAFORMA  -> List.of();
         };
         return convenios.stream().map(ConvenioDTO::de).toList();
     }
@@ -102,6 +103,7 @@ public class ConvenioService {
             case COORDINADOR, ADMIN_INSTITUCION -> true;
             case EMPRESA, SUPERVISOR_EMPRESA -> controlAcceso.esUsuarioDeEmpresa(convenio.getEmpresa());
             case ESTUDIANTE  -> Boolean.TRUE.equals(convenio.getActivo());
+            case PLATAFORMA  -> false;
         };
         if (!visible) throw new UnauthorizedException("No tienes acceso a este convenio");
         return convenio;

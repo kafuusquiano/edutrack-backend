@@ -277,6 +277,7 @@ public class EmailService {
             case SUPERVISOR_EMPRESA -> "supervisor de prácticas";
             case COORDINADOR        -> "coordinador";
             case ADMIN_INSTITUCION  -> "administrador de la institución";
+            case PLATAFORMA         -> "administrador de la plataforma EduTrack";
             default                 -> rol.name().toLowerCase();
         };
         String enlace = frontendUrl + "/activar-cuenta?email="
@@ -303,6 +304,22 @@ public class EmailService {
     }
 
     /** Aviso al buzón de la plataforma de un mensaje del formulario de contacto (responder = remitente). */
+    /** Confirmación para eliminar la cuenta (derechos ARCO). */
+    public void enviarCodigoEliminacion(String destinatario, String nombre, String codigo) {
+        enviar(destinatario,
+               "Confirma la eliminación de tu cuenta",
+               buildEmail(
+                   "Hola " + esc(nombre) + ", ¿eliminamos tu cuenta?",
+                   "Usa este código para confirmar que quieres eliminar tu cuenta de EduTrack.",
+                   buildCodigo(codigo, "#b91c1c", "#fef2f2", "#fecaca"),
+                   "<p style='margin:0 0 8px;color:#6b7280;font-size:13px;'>⏱ El código expira en <strong>15 minutos</strong>.</p>" +
+                   "<p style='margin:0;color:#9ca3af;font-size:12px;'>Si no lo pediste, ignora este correo y cambia tu contraseña.</p>",
+                   buildAlerta("Esta acción no se puede deshacer",
+                       "Se borran tus datos personales, tu CV y tu foto. Los registros de tus prácticas los conserva tu institución de forma anónima.",
+                       "#fef2f2", "#dc2626")
+               ));
+    }
+
     // ─── Comunicación con el estudiante ───────────────────────────────────
 
     /** Aviso marcado como importante por coordinación, empresa o supervisor. */

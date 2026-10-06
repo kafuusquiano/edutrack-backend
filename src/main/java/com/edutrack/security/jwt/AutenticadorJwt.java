@@ -2,6 +2,8 @@ package com.edutrack.security.jwt;
 
 import com.edutrack.common.tenant.TenantContext;
 import com.edutrack.modules.usuario.entity.Usuario;
+import com.edutrack.modules.usuario.entity.Rol;
+import com.edutrack.modules.institucion.repository.InstitucionRepository;
 import com.edutrack.security.UserDetailsServiceImpl;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -23,6 +25,7 @@ public class AutenticadorJwt {
 
     private final JwtUtils jwtUtils;
     private final UserDetailsServiceImpl userDetailsService;
+    private final InstitucionRepository institucionRepository;
 
     /**
      * Usuario del token, o null si no es válido. Deja en TenantContext la institución del token
@@ -44,6 +47,10 @@ public class AutenticadorJwt {
         }
         // Cuenta desactivada: pierde el acceso al instante aunque su token siga vigente
         if (!userDetails.isEnabled()) return null;
+        // Institución suspendida por la plataforma: también corta las sesiones ya abiertas
+        if (!institucionRepository.findById(institucionId).map(i -> Boolean.TRUE.equals(i.getActiva())).orElse(false)) {
+            return null;
+        }
         // Token emitido antes de cambiar o recuperar la contraseña: esa sesión quedó cerrada
         Date emitido = jwtUtils.getEmisionFromToken(token);
         if (userDetails instanceof Usuario u && u.getPasswordCambiadoEn() != null && emitido != null) {
@@ -51,6 +58,8 @@ public class AutenticadorJwt {
                     .truncatedTo(ChronoUnit.SECONDS);   // el JWT guarda la emisión en segundos
             if (emitido.toInstant().isBefore(cambio)) return null;
         }
+        // La plataforma administra todas las instituciones: su sesión no se limita a una (ver FiltroPlataforma)
+        if (userDetails instanceof Usuario u && u.getRol() == Rol.PLATAFORMA) TenantContext.clear();
         return userDetails;
     }
 }

@@ -200,7 +200,7 @@ public class RegistroHorasService {
             case COORDINADOR, ADMIN_INSTITUCION -> true;
             case EMPRESA -> u.getEmpresa() != null && u.getEmpresa().getId().equals(s.getEmpresa().getId());
             case SUPERVISOR_EMPRESA -> s.getSupervisor() != null && s.getSupervisor().getId().equals(u.getId());
-            case ESTUDIANTE -> false;
+            case ESTUDIANTE, PLATAFORMA -> false;
         };
     }
 
@@ -209,7 +209,7 @@ public class RegistroHorasService {
             case COORDINADOR, ADMIN_INSTITUCION -> solicitudRepository.findAll();
             case EMPRESA -> u.getEmpresa() == null ? List.of() : solicitudRepository.findByEmpresaId(u.getEmpresa().getId());
             case SUPERVISOR_EMPRESA -> solicitudRepository.findBySupervisorId(u.getId());
-            case ESTUDIANTE -> throw new UnauthorizedException("Los estudiantes no revisan horas");
+            case ESTUDIANTE, PLATAFORMA -> throw new UnauthorizedException("Solo la empresa, el supervisor o la coordinación revisan horas");
         };
     }
 

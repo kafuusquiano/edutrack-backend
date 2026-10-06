@@ -8,6 +8,7 @@ import java.util.List;
 
 public interface NotificacionRepository extends JpaRepository<Notificacion, Long> {
     List<Notificacion> findByUsuarioEmailOrderByCreadoEnDesc(String email);
+    List<Notificacion> findByUsuarioId(Long usuarioId);
     List<Notificacion> findByUsuarioEmailAndLeidaFalse(String email);
     long countByUsuarioEmailAndLeidaFalse(String email);
     boolean existsByUsuarioIdAndMensajeAndCreadoEnAfter(Long usuarioId, String mensaje, LocalDateTime desde);

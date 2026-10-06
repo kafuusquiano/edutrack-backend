@@ -1,6 +1,7 @@
 package com.edutrack.modules.auditoria.aspect;
 // AOP: intercepta operaciones críticas y guarda log de auditoría
 import com.edutrack.modules.auditoria.entity.LogAuditoria;
+import com.edutrack.modules.usuario.entity.Usuario;
 import com.edutrack.common.util.IpCliente;
 import com.edutrack.modules.auditoria.repository.LogAuditoriaRepository;
 import jakarta.servlet.http.HttpServletRequest;
@@ -51,6 +52,8 @@ public class AuditoriaAspect {
                     .ip(ip)
                     .build();
 
+            // Institución explícita: la sesión de la plataforma no tiene una en contexto
+            if (auth != null && auth.getPrincipal() instanceof Usuario u) log.setInstitucionId(u.getInstitucionId());
             logRepository.save(log);
         } catch (Exception e) {
             log.warn("No se pudo registrar auditoría: {}", e.getMessage());

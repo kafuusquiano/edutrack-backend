@@ -19,5 +19,6 @@ public enum Permiso {
     CV_GESTIONAR,             // el estudiante sube, reemplaza, elimina y hace visible su CV
     TALENTO_VER,              // la empresa explora el directorio de talento
     AVISO_ENVIAR,             // enviar avisos a estudiantes (coordinación, empresa, supervisor)
-    HORAS_REVISAR             // aprobar o rechazar horas (empresa, supervisor asignado, coordinación)
+    HORAS_REVISAR,            // aprobar o rechazar horas (empresa, supervisor asignado, coordinación)
+    PLATAFORMA_GESTIONAR      // alta y suspensión de instituciones (solo el dueño del servicio)
 }

@@ -338,6 +338,7 @@ public class ConversacionService {
             case EMPRESA -> yo.getEmpresa() == null ? List.of() : solicitudRepository.findByEmpresaId(yo.getEmpresa().getId());
             case SUPERVISOR_EMPRESA -> solicitudRepository.findBySupervisorId(yo.getId());
             case COORDINADOR, ADMIN_INSTITUCION -> solicitudRepository.findAll();
+            case PLATAFORMA -> List.of();
         };
         if (solicitudes.isEmpty()) return List.of();
         Map<Long, Map<CanalConversacion, Conversacion>> existentes = new HashMap<>();
