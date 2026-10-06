@@ -13,4 +13,6 @@ public class EvaluacionDTO {
     @NotNull private TipoEvaluacion tipo;
     @NotNull private Map<String, Integer> puntajes;
     private String comentario;
+    // Opcional: 0 a 10
+    private Integer recomendaria;
 }

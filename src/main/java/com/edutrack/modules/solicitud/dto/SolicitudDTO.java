@@ -14,6 +14,8 @@ public class SolicitudDTO {
     private LocalDate fechaFin;
     private String descripcion;
     private String motivoEstado;
+    private Long ofertaId;
+    private String ofertaTitulo;
     private Boolean evaluada;          // relativo a quien consulta (ver SolicitudService.toDTO)
     private Double puntajePromedio;    // de la evaluación propia de quien consulta
     private EstudianteInfo estudiante;

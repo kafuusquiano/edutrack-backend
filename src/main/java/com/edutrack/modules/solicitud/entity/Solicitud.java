@@ -1,6 +1,7 @@
 package com.edutrack.modules.solicitud.entity;
 
 import com.edutrack.modules.convenio.entity.Convenio;
+import com.edutrack.modules.oferta.entity.OfertaPractica;
 import com.edutrack.modules.empresa.entity.Empresa;
 import com.edutrack.modules.usuario.entity.Usuario;
 import com.edutrack.common.tenant.TenantEntity;
@@ -33,6 +34,11 @@ public class Solicitud extends TenantEntity {
     @ManyToOne
     @JoinColumn(name = "convenio_id")
     private Convenio convenio;
+
+    // Oferta desde la que se postuló (opcional)
+    @ManyToOne
+    @JoinColumn(name = "oferta_id")
+    private OfertaPractica oferta;
 
     // Supervisor de la empresa asignado a la práctica (opcional)
     @ManyToOne

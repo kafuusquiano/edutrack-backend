@@ -12,6 +12,8 @@ public interface AvisoDestinatarioRepository extends JpaRepository<AvisoDestinat
 
     List<AvisoDestinatario> findByUsuarioIdOrderByAvisoCreadoEnDesc(Long usuarioId);
 
+    List<AvisoDestinatario> findByAvisoFechaLimiteAndCompletadoEnIsNullAndAvisoRequiereAccionTrue(java.time.LocalDate fecha);
+
     Optional<AvisoDestinatario> findByAvisoIdAndUsuarioId(Long avisoId, Long usuarioId);
 
     List<AvisoDestinatario> findByAvisoIdOrderByUsuarioNombre(Long avisoId);

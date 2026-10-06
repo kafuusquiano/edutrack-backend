@@ -20,6 +20,7 @@ public class EvaluacionResponseDTO {
     private Integer comunicacion;
     private Double puntajePromedio;
     private String comentario;
+    private Integer recomendaria;
     private LocalDateTime creadoEn;
 
     public static EvaluacionResponseDTO de(Evaluacion e) {
@@ -34,6 +35,7 @@ public class EvaluacionResponseDTO {
                 .comunicacion(e.getComunicacion())
                 .puntajePromedio(e.getPuntajePromedio())
                 .comentario(e.getComentario())
+                .recomendaria(e.getRecomendaria())
                 .creadoEn(e.getCreadoEn())
                 .build();
     }

@@ -36,6 +36,9 @@ public class Evaluacion extends TenantEntity {
 
     private String comentario;
 
+    // Encuesta: ¿la recomendarías? de 0 a 10 (estudiante → empresa; empresa → practicantes de la institución)
+    private Integer recomendaria;
+
     @Column(updatable = false)
     private LocalDateTime creadoEn;
 

@@ -27,6 +27,7 @@ public class ReporteService {
     private final ConvenioRepository     convenioRepository;
     private final RegistroHorasRepository horasRepository;
     private final InstitucionService     institucionService;
+    private final AnaliticaPracticas     analitica;
 
     public ReporteDTO getKPIs() {
         List<Solicitud> todas = solicitudRepository.findAll();
@@ -43,21 +44,17 @@ public class ReporteService {
                 .build();
     }
 
+    /** En riesgo con su motivo (ver AnaliticaPracticas). */
     public List<Map<String, Object>> getEstudiantesRiesgo() {
-        return solicitudRepository.findByEstado(EstadoSolicitud.EN_CURSO).stream()
-                .map(s -> {
-                    Integer horas = horasRepository.sumHorasAprobadas(s.getId());
-                    return Map.<String, Object>of(
-                            "id",              s.getEstudiante().getId(),
-                            "nombre",          s.getEstudiante().getNombre(),
-                            "email",           s.getEstudiante().getEmail(),
-                            "horasAcumuladas", horas,
-                            "horasRequeridas", institucionService.getHorasRequeridas(s.getInstitucionId())
-                    );
-                })
-                // En riesgo: menos de la mitad de las horas requeridas
-                .filter(m -> (Integer) m.get("horasAcumuladas") * 2 < (Integer) m.get("horasRequeridas"))
-                .collect(Collectors.toList());
+        return analitica.enRiesgo();
+    }
+
+    public List<Map<String, Object>> porCarrera() {
+        return analitica.porCarrera();
+    }
+
+    public List<Map<String, Object>> porEmpresa() {
+        return analitica.porEmpresa();
     }
 
     public byte[] exportarExcel() throws IOException {
@@ -121,10 +118,48 @@ public class ReporteService {
                 row.createCell(1).setCellValue(kpiData[i][1]);
             }
 
+            hoja(workbook, headerStyle, "Por carrera",
+                    new String[]{"Carrera", "Estudiantes", "Prácticas", "En curso", "Finalizadas", "Horas promedio (finalizadas)", "Evaluación promedio"},
+                    new String[]{"carrera", "estudiantes", "practicas", "enCurso", "finalizadas", "horasPromedioFinalizadas", "evaluacionPromedio"},
+                    porCarrera());
+            hoja(workbook, headerStyle, "Por empresa",
+                    new String[]{"Empresa", "Sector", "Practicantes", "En curso", "Finalizadas", "Evaluación a practicantes",
+                            "Satisfacción de estudiantes", "Respuestas encuesta", "NPS"},
+                    new String[]{"empresa", "sector", "practicantes", "enCurso", "finalizadas", "evaluacionAPracticantes",
+                            "satisfaccionEstudiantes", "respuestasEncuesta", "nps"},
+                    porEmpresa());
+            hoja(workbook, headerStyle, "En riesgo",
+                    new String[]{"Estudiante", "Carrera", "Empresa", "Fin", "Horas aprobadas", "Horas requeridas", "Nivel", "Motivos"},
+                    new String[]{"nombre", "carrera", "empresa", "fechaFin", "horasAcumuladas", "horasRequeridas", "nivel", "motivos"},
+                    getEstudiantesRiesgo());
+
             // ── Serializar a bytes
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             workbook.write(out);
             return out.toByteArray();
+        }
+    }
+
+    private void hoja(Workbook workbook, CellStyle estilo, String nombre, String[] titulos, String[] claves,
+                      List<Map<String, Object>> filas) {
+        Sheet sheet = workbook.createSheet(nombre);
+        Row cabecera = sheet.createRow(0);
+        for (int i = 0; i < titulos.length; i++) {
+            Cell cell = cabecera.createCell(i);
+            cell.setCellValue(titulos[i]);
+            cell.setCellStyle(estilo);
+            sheet.setColumnWidth(i, i == titulos.length - 1 && nombre.equals("En riesgo") ? 16000 : 5200);
+        }
+        int n = 1;
+        for (Map<String, Object> fila : filas) {
+            Row row = sheet.createRow(n++);
+            for (int i = 0; i < claves.length; i++) {
+                Object valor = fila.get(claves[i]);
+                Cell cell = row.createCell(i);
+                if (valor instanceof Number num) cell.setCellValue(num.doubleValue());
+                else if (valor instanceof List<?> lista) cell.setCellValue(String.join("; ", lista.stream().map(String::valueOf).toList()));
+                else cell.setCellValue(valor == null ? "—" : String.valueOf(valor));
+            }
         }
     }
 

@@ -216,7 +216,7 @@ def crear_institucion_prueba(email, nombre, rol):
 # ── Foto y restauración de la BD ──────────────────────────────────────────────
 # Los textos se guardan y restauran en HEX: así nunca pasan por la codificación de la consola.
 
-TABLAS_NUEVAS = ["constancias", "informes_semanales", "planes_practica", "adjuntos", "conversacion_lecturas", "mensajes", "conversaciones", "aviso_destinatarios", "avisos",
+TABLAS_NUEVAS = ["ofertas_practica", "constancias", "informes_semanales", "planes_practica", "adjuntos", "conversacion_lecturas", "mensajes", "conversaciones", "aviso_destinatarios", "avisos",
                  "notificaciones", "log_auditoria", "codigos_verificacion", "registro_horas",
                  "documentos", "evaluaciones", "asistente_config", "curriculums", "mensajes_contacto", "solicitudes", "convenios",
                  "empresas", "usuarios", "instituciones"]
@@ -231,7 +231,7 @@ def foto():
     return {
         "max": {t: int(sql(f"SELECT COALESCE(MAX(id), 0) FROM {t}")) for t in TABLAS_NUEVAS},
         "solicitudes": _filas("SELECT id, estado, COALESCE(supervisor_id, 'NULL'), COALESCE(HEX(motivo_estado), '-') FROM solicitudes"),
-        "convenios": _filas("SELECT id, activo + 0, estado FROM convenios"),
+        "convenios": _filas("SELECT id, activo + 0, estado, fecha_fin FROM convenios"),
         "usuarios": _filas("SELECT id, activo + 0, HEX(nombre) FROM usuarios"),
         "instituciones": _filas("SELECT id, HEX(nombre), horas_requeridas, activa + 0 FROM instituciones"),
     }
@@ -263,6 +263,7 @@ def restaurar(f):
         f"DELETE FROM curriculums WHERE id > {m['curriculums']}",
         f"DELETE FROM mensajes_contacto WHERE id > {m['mensajes_contacto']}",
         f"DELETE FROM solicitudes WHERE id > {m['solicitudes']}",
+        f"DELETE FROM ofertas_practica WHERE id > {m['ofertas_practica']}",
         f"DELETE FROM convenios WHERE id > {m['convenios']}",
         f"UPDATE usuarios SET empresa_id = NULL WHERE id > {m['usuarios']}",
         f"DELETE FROM empresas WHERE id > {m['empresas']}",
@@ -273,8 +274,8 @@ def restaurar(f):
         # '-' = sin motivo (una columna vacía al final de la fila se perdería al leerla)
         motivo = f"CONVERT(UNHEX('{motivo_hex}') USING utf8mb4)" if motivo_hex != "-" else "NULL"
         s.append(f"UPDATE solicitudes SET estado = '{estado}', supervisor_id = {supervisor}, motivo_estado = {motivo} WHERE id = {id_}")
-    for id_, activo, estado in f["convenios"]:
-        s.append(f"UPDATE convenios SET activo = {activo}, estado = '{estado}' WHERE id = {id_}")
+    for id_, activo, estado, fecha_fin in f["convenios"]:
+        s.append(f"UPDATE convenios SET activo = {activo}, estado = '{estado}', fecha_fin = '{fecha_fin}' WHERE id = {id_}")
     for id_, activo, nombre_hex in f["usuarios"]:
         s.append(f"UPDATE usuarios SET activo = {activo}, nombre = CONVERT(UNHEX('{nombre_hex}') USING utf8mb4) WHERE id = {id_}")
     for id_, nombre_hex, horas, activa in f["instituciones"]:

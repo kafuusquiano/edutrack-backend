@@ -1,6 +1,9 @@
 package com.edutrack.modules.solicitud.service;
 
 import com.edutrack.common.exception.BadRequestException;
+import java.time.LocalDate;
+import com.edutrack.modules.convenio.entity.Convenio;
+import com.edutrack.modules.oferta.entity.OfertaPractica;
 import com.edutrack.modules.convenio.entity.EstadoConvenio;
 import com.edutrack.modules.constancia.service.ConstanciaService;
 import com.edutrack.modules.curriculum.repository.CurriculumRepository;
@@ -46,8 +49,9 @@ public class SolicitudService {
     private final CurriculumRepository curriculumRepository;
     private final ConstanciaService constanciaService;
 
-    private static final java.util.Set<EstadoSolicitud> EN_PROCESO = java.util.EnumSet.of(
-            EstadoSolicitud.PENDIENTE, EstadoSolicitud.APROBADA, EstadoSolicitud.EN_CURSO);
+    private static final java.util.Set<EstadoSolicitud> ACTIVAS = java.util.EnumSet.of(
+            EstadoSolicitud.APROBADA, EstadoSolicitud.EN_CURSO);
+    private static final int MAX_PENDIENTES = 3;
 
     public List<SolicitudDTO> getAll() {
         // También lo invoca EduBot directamente: se valida aquí además de en el controller
@@ -85,11 +89,25 @@ public class SolicitudService {
     public SolicitudDTO create(SolicitudRequestDTO dto, String email) {
         Usuario estudiante = usuarioRepository.findByEmail(email)
                 .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado"));
+        var convenio = convenioRepository.findById(dto.getConvenioId())
+                .orElseThrow(() -> new ResourceNotFoundException("Convenio no encontrado"));
+        return toDTO(postular(estudiante, convenio, dto.getFechaInicio(), dto.getFechaFin(), dto.getDescripcion(), null));
+    }
+
+    /**
+     * Crea la postulación (directa o desde una oferta). Reglas: hasta 3 postulaciones pendientes a la vez,
+     * una sola por empresa, y ninguna si ya hay una práctica aprobada o en curso.
+     */
+    public Solicitud postular(Usuario estudiante, Convenio convenio, LocalDate fechaInicio, LocalDate fechaFin,
+                              String descripcion, OfertaPractica oferta) {
         if (estudiante.getRol() != Rol.ESTUDIANTE) {
             throw new UnauthorizedException("Solo los estudiantes pueden crear solicitudes");
         }
-        var convenio = convenioRepository.findById(dto.getConvenioId())
-                .orElseThrow(() -> new ResourceNotFoundException("Convenio no encontrado"));
+        SolicitudRequestDTO dto = new SolicitudRequestDTO();
+        dto.setConvenioId(convenio.getId());
+        dto.setFechaInicio(fechaInicio);
+        dto.setFechaFin(fechaFin);
+        dto.setDescripcion(descripcion);
         if (!Boolean.TRUE.equals(convenio.getActivo()) || convenio.getEstado() == EstadoConvenio.VENCIDO) {
             throw new BadRequestException("El convenio con esta empresa no está vigente");
         }
@@ -106,9 +124,16 @@ public class SolicitudService {
         if (dto.getDescripcion() != null && dto.getDescripcion().length() > 255) {
             throw new BadRequestException("La descripción no puede superar 255 caracteres");
         }
-        // Una práctica a la vez: evita postulaciones duplicadas y horas repartidas en varias prácticas
-        if (solicitudRepository.existsByEstudianteIdAndEstadoIn(estudiante.getId(), EN_PROCESO)) {
-            throw new BadRequestException("Ya tienes una práctica pendiente o en curso");
+        // Una práctica a la vez; varias postulaciones pendientes (hasta 3) en empresas distintas
+        if (solicitudRepository.existsByEstudianteIdAndEstadoIn(estudiante.getId(), ACTIVAS)) {
+            throw new BadRequestException("Ya tienes una práctica aprobada o en curso");
+        }
+        if (solicitudRepository.existsByEstudianteIdAndEmpresaIdAndEstado(estudiante.getId(), convenio.getEmpresa().getId(),
+                EstadoSolicitud.PENDIENTE)) {
+            throw new BadRequestException("Ya tienes una postulación pendiente en esta empresa");
+        }
+        if (solicitudRepository.countByEstudianteIdAndEstado(estudiante.getId(), EstadoSolicitud.PENDIENTE) >= MAX_PENDIENTES) {
+            throw new BadRequestException("Puedes tener hasta " + MAX_PENDIENTES + " postulaciones pendientes a la vez");
         }
         Solicitud solicitud = Solicitud.builder()
                 .estudiante(estudiante)
@@ -117,13 +142,15 @@ public class SolicitudService {
                 .fechaInicio(dto.getFechaInicio())
                 .fechaFin(dto.getFechaFin())
                 .descripcion(dto.getDescripcion())
+                .oferta(oferta)
                 .estado(EstadoSolicitud.PENDIENTE)
                 .evaluada(false)
                 .build();
         Solicitud guardada = solicitudRepository.save(solicitud);
         notificarCoordinacion(guardada, "Nueva solicitud de práctica",
-                estudiante.getNombre() + " postuló a " + convenio.getEmpresa().getNombre());
-        return toDTO(guardada);
+                estudiante.getNombre() + " postuló a " + convenio.getEmpresa().getNombre()
+                        + (oferta != null ? " (oferta: " + oferta.getTitulo() + ")" : ""));
+        return guardada;
     }
 
     /**
@@ -198,6 +225,7 @@ public class SolicitudService {
                                     + ". Confirma su inicio cuando empiece.", "INFO", "practicas?solicitud=" + saved.getId()));
         }
         if (nuevoEstado == EstadoSolicitud.FINALIZADA) constanciaService.emitir(saved);
+        if (nuevoEstado == EstadoSolicitud.EN_CURSO) cerrarOtrasPostulaciones(saved);
         return toDTO(saved);
     }
 
@@ -224,6 +252,17 @@ public class SolicitudService {
         }
         solicitud.setSupervisor(supervisor);
         return toDTO(solicitudRepository.save(solicitud));
+    }
+
+    /** Al empezar una práctica, las demás postulaciones pendientes del estudiante se cierran con motivo. */
+    private void cerrarOtrasPostulaciones(Solicitud iniciada) {
+        List<Solicitud> otras = solicitudRepository.findByEstudianteIdAndEstado(
+                iniciada.getEstudiante().getId(), EstadoSolicitud.PENDIENTE);
+        otras.forEach(o -> {
+            o.setEstado(EstadoSolicitud.RECHAZADA);
+            o.setMotivoEstado("El estudiante inició su práctica en " + iniciada.getEmpresa().getNombre());
+        });
+        solicitudRepository.saveAll(otras);
     }
 
     private void notificarCoordinacion(Solicitud s, String titulo, String mensaje) {
@@ -255,6 +294,8 @@ public class SolicitudService {
                 .fechaFin(s.getFechaFin())
                 .descripcion(s.getDescripcion())
                 .motivoEstado(s.getMotivoEstado())
+                .ofertaId(s.getOferta() != null ? s.getOferta().getId() : null)
+                .ofertaTitulo(s.getOferta() != null ? s.getOferta().getTitulo() : null)
                 .evaluada(evaluada)
                 .puntajePromedio(puntajePromedio)
                 .estudiante(s.getEstudiante() == null ? null : SolicitudDTO.EstudianteInfo.builder()

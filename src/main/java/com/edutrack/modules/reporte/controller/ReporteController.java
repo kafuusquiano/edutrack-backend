@@ -33,6 +33,16 @@ public class ReporteController {
         return ResponseEntity.ok(ApiResponse.ok(reporteService.getEstudiantesRiesgo()));
     }
 
+    @GetMapping("/por-carrera")
+    public ResponseEntity<ApiResponse<List<Map<String, Object>>>> porCarrera() {
+        return ResponseEntity.ok(ApiResponse.ok(reporteService.porCarrera()));
+    }
+
+    @GetMapping("/por-empresa")
+    public ResponseEntity<ApiResponse<List<Map<String, Object>>>> porEmpresa() {
+        return ResponseEntity.ok(ApiResponse.ok(reporteService.porEmpresa()));
+    }
+
     @GetMapping("/exportar")
     public ResponseEntity<byte[]> exportarExcel() throws IOException {
         byte[] excel = reporteService.exportarExcel();

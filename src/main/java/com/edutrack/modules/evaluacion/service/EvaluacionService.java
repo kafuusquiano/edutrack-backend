@@ -61,6 +61,9 @@ public class EvaluacionService {
                 throw new BadRequestException("Califica todos los criterios con una nota de 1 a 5");
             }
         }
+        if (dto.getRecomendaria() != null && (dto.getRecomendaria() < 0 || dto.getRecomendaria() > 10)) {
+            throw new BadRequestException("La recomendación va de 0 a 10");
+        }
         if (dto.getComentario() != null && dto.getComentario().length() > 1000) {
             throw new BadRequestException("El comentario no puede superar 1000 caracteres");
         }
@@ -74,6 +77,7 @@ public class EvaluacionService {
                 .conocimientos(  p.getOrDefault("conocimientos",   0))
                 .comunicacion(   p.getOrDefault("comunicacion",    0))
                 .comentario(dto.getComentario())
+                .recomendaria(dto.getRecomendaria())
                 .build();
 
         Evaluacion saved = evaluacionRepository.save(evaluacion);
