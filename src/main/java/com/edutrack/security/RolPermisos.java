@@ -17,9 +17,9 @@ public final class RolPermisos {
 
     private static final Map<Rol, Set<Permiso>> PERMISOS = Map.of(
             Rol.ESTUDIANTE, EnumSet.of(
-                    SOLICITUD_CREAR, HORAS_REGISTRAR, DOCUMENTO_SUBIR, EVALUACION_CREAR),
+                    SOLICITUD_CREAR, HORAS_REGISTRAR, DOCUMENTO_SUBIR, EVALUACION_CREAR, CV_GESTIONAR),
             Rol.EMPRESA, EnumSet.of(
-                    SOLICITUD_CAMBIAR_ESTADO, EVALUACION_CREAR, EMPRESA_PROPIA),
+                    SOLICITUD_CAMBIAR_ESTADO, EVALUACION_CREAR, EMPRESA_PROPIA, TALENTO_VER),
             // Solo actúa sobre las prácticas asignadas (lo verifica ControlAcceso)
             Rol.SUPERVISOR_EMPRESA, EnumSet.of(
                     SOLICITUD_CAMBIAR_ESTADO, EVALUACION_CREAR),

@@ -1,6 +1,7 @@
 package com.edutrack.modules.solicitud.service;
 
 import com.edutrack.common.exception.BadRequestException;
+import com.edutrack.modules.curriculum.repository.CurriculumRepository;
 import com.edutrack.common.exception.ResourceNotFoundException;
 import com.edutrack.common.exception.UnauthorizedException;
 import com.edutrack.modules.convenio.repository.ConvenioRepository;
@@ -40,6 +41,7 @@ public class SolicitudService {
     private final InstitucionService institucionService;
     private final ControlAcceso controlAcceso;
     private final EvaluacionRepository evaluacionRepository;
+    private final CurriculumRepository curriculumRepository;
 
     public List<SolicitudDTO> getAll() {
         // También lo invoca EduBot directamente: se valida aquí además de en el controller
@@ -211,6 +213,7 @@ public class SolicitudService {
                         .nombre(s.getEstudiante().getNombre())
                         .email(s.getEstudiante().getEmail())
                         .carrera(s.getEstudiante().getCarrera())
+                        .tieneCv(curriculumRepository.existsByUsuarioId(s.getEstudiante().getId()))
                         .build())
                 .supervisor(s.getSupervisor() == null ? null : SolicitudDTO.SupervisorInfo.builder()
                         .id(s.getSupervisor().getId())

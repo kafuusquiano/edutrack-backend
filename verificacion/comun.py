@@ -188,7 +188,7 @@ def crear_institucion_prueba(email, nombre, rol):
 # Los textos se guardan y restauran en HEX: así nunca pasan por la codificación de la consola.
 
 TABLAS_NUEVAS = ["notificaciones", "log_auditoria", "codigos_verificacion", "registro_horas",
-                 "documentos", "evaluaciones", "asistente_config", "solicitudes", "convenios",
+                 "documentos", "evaluaciones", "asistente_config", "curriculums", "solicitudes", "convenios",
                  "empresas", "usuarios", "instituciones"]
 
 
@@ -219,6 +219,7 @@ def restaurar(f):
         f"DELETE FROM documentos WHERE id > {m['documentos']}",
         f"DELETE FROM evaluaciones WHERE id > {m['evaluaciones']}",
         f"DELETE FROM asistente_config WHERE id > {m['asistente_config']}",
+        f"DELETE FROM curriculums WHERE id > {m['curriculums']}",
         f"DELETE FROM solicitudes WHERE id > {m['solicitudes']}",
         f"DELETE FROM convenios WHERE id > {m['convenios']}",
         f"UPDATE usuarios SET empresa_id = NULL WHERE id > {m['usuarios']}",

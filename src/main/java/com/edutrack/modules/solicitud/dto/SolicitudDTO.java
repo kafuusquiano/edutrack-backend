@@ -25,6 +25,7 @@ public class SolicitudDTO {
         private String nombre;
         private String email;
         private String carrera;
+        private Boolean tieneCv;     // para mostrar "Ver CV" solo si existe
     }
 
     @Data @Builder

@@ -9,6 +9,8 @@ public interface SolicitudRepository extends JpaRepository<Solicitud, Long> {
     List<Solicitud> findByEstudianteId(Long estudianteId);
     List<Solicitud> findByEmpresaId(Long empresaId);
     List<Solicitud> findBySupervisorId(Long supervisorId);
+    boolean existsByEstudianteIdAndEmpresaId(Long estudianteId, Long empresaId);
+    boolean existsByEstudianteIdAndSupervisorId(Long estudianteId, Long supervisorId);
     List<Solicitud> findByEstado(EstadoSolicitud estado);
     long countByEstado(EstadoSolicitud estado);
 }
