@@ -13,16 +13,16 @@ public final class RolPermisos {
 
     private static final Set<Permiso> COORDINACION = EnumSet.of(
             SOLICITUD_VER_TODAS, SOLICITUD_CAMBIAR_ESTADO, CONVENIO_GESTIONAR,
-            EMPRESA_GESTIONAR, USUARIO_LISTAR, REPORTE_VER, AUDITORIA_VER);
+            EMPRESA_GESTIONAR, USUARIO_LISTAR, REPORTE_VER, AUDITORIA_VER, AVISO_ENVIAR);
 
     private static final Map<Rol, Set<Permiso>> PERMISOS = Map.of(
             Rol.ESTUDIANTE, EnumSet.of(
                     SOLICITUD_CREAR, HORAS_REGISTRAR, DOCUMENTO_SUBIR, EVALUACION_CREAR, CV_GESTIONAR),
             Rol.EMPRESA, EnumSet.of(
-                    SOLICITUD_CAMBIAR_ESTADO, EVALUACION_CREAR, EMPRESA_PROPIA, TALENTO_VER),
+                    SOLICITUD_CAMBIAR_ESTADO, EVALUACION_CREAR, EMPRESA_PROPIA, TALENTO_VER, AVISO_ENVIAR),
             // Solo actúa sobre las prácticas asignadas (lo verifica ControlAcceso)
             Rol.SUPERVISOR_EMPRESA, EnumSet.of(
-                    SOLICITUD_CAMBIAR_ESTADO, EVALUACION_CREAR),
+                    SOLICITUD_CAMBIAR_ESTADO, EVALUACION_CREAR, AVISO_ENVIAR),
             Rol.COORDINADOR, COORDINACION,
             Rol.ADMIN_INSTITUCION, union(COORDINACION, EnumSet.of(USUARIO_GESTIONAR, INSTITUCION_CONFIGURAR))
     );

@@ -52,6 +52,8 @@ public class SecurityConfig {
                     "/error",
                     "/api/auth/**",
                     "/api/public/**",
+                    // Apertura del WebSocket: se autentica con el JWT en el CONNECT de STOMP (AutenticacionWebSocket)
+                    "/ws",
                     "/actuator/health",
                     "/swagger-ui/**",
                     "/swagger-ui.html",

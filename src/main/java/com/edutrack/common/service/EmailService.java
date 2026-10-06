@@ -303,6 +303,68 @@ public class EmailService {
     }
 
     /** Aviso al buzón de la plataforma de un mensaje del formulario de contacto (responder = remitente). */
+    // ─── Comunicación con el estudiante ───────────────────────────────────
+
+    /** Aviso marcado como importante por coordinación, empresa o supervisor. */
+    public void enviarAviso(String destinatario, String nombre, String autor, String titulo,
+                            String extracto, String fechaLimite) {
+        String limite = fechaLimite != null
+            ? buildAlerta("Fecha límite: " + esc(fechaLimite), "Revisa el aviso y marca la tarea como hecha cuando la completes.",
+                          "#fffbeb", "#d97706")
+            : null;
+        enviar(destinatario,
+               "Aviso importante: " + titulo,
+               buildEmail(
+                   "Hola " + esc(nombre) + ", tienes un aviso importante",
+                   "<strong>" + esc(autor) + "</strong> te envió: <strong>" + esc(titulo) + "</strong>",
+                   "<p style='margin:0;color:#374151;font-size:14px;line-height:1.6;white-space:pre-line;'>"
+                       + esc(extracto) + "</p>" + boton(frontendUrl + "/login", "Ver el aviso en EduTrack"),
+                   "<p style='margin:0;color:#9ca3af;font-size:12px;'>Los archivos adjuntos solo se pueden ver dentro de EduTrack.</p>",
+                   limite
+               ));
+    }
+
+    /** Coordinación o la empresa piden un documento por el chat de la práctica. */
+    public void enviarSolicitudDocumento(String destinatario, String nombre, String solicitante,
+                                         String documento, String nota) {
+        String notaHtml = nota != null && !nota.isBlank()
+            ? "<p style='margin:12px 0 0;color:#374151;font-size:14px;line-height:1.6;white-space:pre-line;'>"
+                  + esc(nota) + "</p>"
+            : "";
+        enviar(destinatario,
+               "Te pidieron un documento: " + documento,
+               buildEmail(
+                   "Hola " + esc(nombre) + ", falta un documento de tu práctica",
+                   "<strong>" + esc(solicitante) + "</strong> te pidió: <strong>" + esc(documento) + "</strong>",
+                   notaHtml + boton(frontendUrl + "/login", "Subir el documento"),
+                   "<p style='margin:0;color:#9ca3af;font-size:12px;'>Puedes subirlo directamente desde el mensaje, en la sección Mensajes.</p>",
+                   null
+               ));
+    }
+
+    /** Resumen de mensajes del chat que llevan un rato sin leerse (no se envía un correo por mensaje). */
+    public void enviarMensajesSinLeer(String destinatario, String nombre, int cantidad, String conversacion) {
+        String texto = cantidad == 1 ? "un mensaje nuevo" : cantidad + " mensajes nuevos";
+        enviar(destinatario,
+               "Tienes " + texto + " en EduTrack",
+               buildEmail(
+                   "Hola " + esc(nombre) + ", tienes " + texto,
+                   "En tu conversación con <strong>" + esc(conversacion) + "</strong>.",
+                   boton(frontendUrl + "/login", "Leer en EduTrack"),
+                   "<p style='margin:0;color:#9ca3af;font-size:12px;'>Te avisamos cuando un mensaje lleva más de 30 minutos sin leerse.</p>",
+                   null
+               ));
+    }
+
+    private String boton(String enlace, String texto) {
+        return """
+            <div style='text-align:center;margin:20px 0 4px;'>
+              <a href='%s' style='display:inline-block;background:#1a56db;color:#ffffff;text-decoration:none;
+                                  font-weight:600;font-size:14px;padding:12px 28px;border-radius:10px;'>%s</a>
+            </div>
+            """.formatted(enlace, texto);
+    }
+
     public void enviarMensajeContacto(String buzon, String nombre, String email, String asunto, String mensaje) {
         // Todo lo escrito por el visitante se escapa: es texto de cualquiera de internet dentro de HTML
         String cuerpo = """

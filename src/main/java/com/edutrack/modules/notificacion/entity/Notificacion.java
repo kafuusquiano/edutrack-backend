@@ -31,6 +31,9 @@ public class Notificacion extends TenantEntity {
 
     private String tipo;
 
+    // Ruta del frontend a la que lleva la notificación (aviso, conversación); null si no lleva a ningún lado
+    private String enlace;
+
     @Builder.Default
     private Boolean leida = false;
 

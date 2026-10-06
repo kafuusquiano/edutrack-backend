@@ -17,5 +17,6 @@ public enum Permiso {
     USUARIO_GESTIONAR,        // invitar coordinadores/administradores y activar o desactivar cuentas
     INSTITUCION_CONFIGURAR,   // nombre y horas requeridas de la institución
     CV_GESTIONAR,             // el estudiante sube, reemplaza, elimina y hace visible su CV
-    TALENTO_VER               // la empresa explora el directorio de talento
+    TALENTO_VER,              // la empresa explora el directorio de talento
+    AVISO_ENVIAR              // enviar avisos a estudiantes (coordinación, empresa, supervisor)
 }

@@ -13,6 +13,7 @@ public class NotificacionDTO {
     private String titulo;
     private String mensaje;
     private String tipo;
+    private String enlace;
     private Boolean leida;
     private LocalDateTime creadoEn;
 
@@ -22,6 +23,7 @@ public class NotificacionDTO {
                 .titulo(n.getTitulo())
                 .mensaje(n.getMensaje())
                 .tipo(n.getTipo())
+                .enlace(n.getEnlace())
                 .leida(n.getLeida())
                 .creadoEn(n.getCreadoEn())
                 .build();

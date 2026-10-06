@@ -9,6 +9,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.util.zip.ZipInputStream;
+import java.util.zip.ZipEntry;
+import java.io.ByteArrayInputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -24,31 +27,61 @@ import java.util.stream.Collectors;
 @Slf4j
 public class AlmacenamientoArchivos {
 
+    private static final byte[] ZIP = {'P', 'K', 3, 4};
+
     /** Formatos aceptados, detectados por su contenido (firma de bytes), no por la extensión. */
     public enum TipoArchivo {
-        PDF("pdf", "application/pdf", new byte[]{'%', 'P', 'D', 'F', '-'}),
-        JPG("jpg", "image/jpeg",      new byte[]{(byte) 0xFF, (byte) 0xD8, (byte) 0xFF}),
-        PNG("png", "image/png",       new byte[]{(byte) 0x89, 'P', 'N', 'G'}),
-        WEBP("webp", "image/webp",    new byte[]{'R', 'I', 'F', 'F'});
+        PDF("pdf", "application/pdf", "image", new byte[]{'%', 'P', 'D', 'F', '-'}),
+        JPG("jpg", "image/jpeg",      "image", new byte[]{(byte) 0xFF, (byte) 0xD8, (byte) 0xFF}),
+        PNG("png", "image/png",       "image", new byte[]{(byte) 0x89, 'P', 'N', 'G'}),
+        WEBP("webp", "image/webp",    "image", new byte[]{'R', 'I', 'F', 'F'}),
+        // Office moderno: un ZIP con estructura propia (Cloudinary los guarda como recurso "raw")
+        DOCX("docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "raw", ZIP),
+        XLSX("xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",       "raw", ZIP);
 
         public final String extension;
         public final String mime;
+        final String recurso;
         private final byte[] firma;
 
-        TipoArchivo(String extension, String mime, byte[] firma) {
+        TipoArchivo(String extension, String mime, String recurso, byte[] firma) {
             this.extension = extension;
             this.mime = mime;
+            this.recurso = recurso;
             this.firma = firma;
         }
 
+        public boolean esImagen() {
+            return this == JPG || this == PNG || this == WEBP;
+        }
+
         static TipoArchivo detectar(byte[] contenido) {
-            return Arrays.stream(values())
+            TipoArchivo tipo = Arrays.stream(values())
                     .filter(t -> contenido.length >= t.firma.length
                             && Arrays.equals(Arrays.copyOf(contenido, t.firma.length), t.firma))
                     // RIFF también lo usan WAV/AVI: un WEBP lleva "WEBP" en los bytes 8-11
                     .filter(t -> t != WEBP || (contenido.length >= 12
                             && new String(contenido, 8, 4).equals("WEBP")))
                     .findFirst().orElse(null);
+            return tipo == DOCX ? detectarOffice(contenido) : tipo;
+        }
+
+        /** Un ZIP solo es Word o Excel si tiene su estructura interna, y se rechaza si trae macros. */
+        private static TipoArchivo detectarOffice(byte[] contenido) {
+            boolean word = false, excel = false;
+            try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(contenido))) {
+                ZipEntry entrada;
+                int vistas = 0;
+                while ((entrada = zip.getNextEntry()) != null && vistas++ < 500) {
+                    String nombre = entrada.getName();
+                    if (nombre.toLowerCase().endsWith("vbaproject.bin")) return null;
+                    if (nombre.equals("word/document.xml")) word = true;
+                    if (nombre.equals("xl/workbook.xml"))   excel = true;
+                }
+            } catch (IOException e) {
+                return null;
+            }
+            return word ? DOCX : excel ? XLSX : null;
         }
 
         public static TipoArchivo deExtension(String extension) {
@@ -63,7 +96,7 @@ public class AlmacenamientoArchivos {
     /** Bytes de un archivo listos para enviar al navegador. */
     public record Contenido(byte[] bytes, String mime) {}
 
-    // Todos los archivos (PDF e imágenes) se guardan como recurso "image" de Cloudinary
+    // PDF e imágenes se guardan como recurso "image" de Cloudinary; Word y Excel como "raw"
     private static final String RECURSO = "image";
     private static final String PRIVADO = "private";
     private static final String CARPETA_FOTOS = "edutrack/perfiles/usuario_";
@@ -83,10 +116,12 @@ public class AlmacenamientoArchivos {
     public ArchivoPrivado subirPrivado(MultipartFile archivo, String publicId,
                                        Set<TipoArchivo> permitidos, long maxBytes) {
         TipoArchivo tipo = validar(archivo, permitidos, maxBytes);
+        // En "raw" la extensión forma parte del identificador (así se descarga con su nombre correcto)
+        if (tipo.recurso.equals("raw")) publicId = publicId + "." + tipo.extension;
         try {
             cloudinary.uploader().upload(archivo.getBytes(), ObjectUtils.asMap(
                     "public_id",     publicId,
-                    "resource_type", RECURSO,
+                    "resource_type", tipo.recurso,
                     "type",          PRIVADO,
                     "overwrite",     true,
                     "invalidate",    true));
@@ -100,12 +135,14 @@ public class AlmacenamientoArchivos {
 
     /** Descarga un archivo privado con una URL firmada de corta duración (no sale del backend). */
     public Contenido descargarPrivado(String publicId, String formato) {
+        TipoArchivo tipo = TipoArchivo.deExtension(formato);
         try {
-            String firmada = cloudinary.privateDownload(publicId, formato, ObjectUtils.asMap(
-                    "resource_type", RECURSO,
+            String firmada = cloudinary.privateDownload(publicId, tipo.recurso.equals("raw") ? "" : formato,
+                    ObjectUtils.asMap(
+                    "resource_type", tipo.recurso,
                     "type",          PRIVADO,
                     "expires_at",    System.currentTimeMillis() / 1000 + 60));
-            return new Contenido(descargar(firmada), TipoArchivo.deExtension(formato).mime);
+            return new Contenido(descargar(firmada), tipo.mime);
         } catch (Exception e) {
             log.error("Error descargando archivo privado {}: {}", publicId, e.getMessage());
             throw new BadRequestException("No se pudo obtener el archivo");
@@ -124,6 +161,11 @@ public class AlmacenamientoArchivos {
 
     public void eliminarPrivado(String publicId) {
         eliminar(publicId, RECURSO, PRIVADO);
+    }
+
+    /** Elimina un archivo privado de cualquier formato (Word y Excel viven en otro tipo de recurso). */
+    public void eliminarPrivado(String publicId, String formato) {
+        eliminar(publicId, TipoArchivo.deExtension(formato).recurso, PRIVADO);
     }
 
     /** Elimina un archivo antiguo público indicando su tipo de recurso real ("image" o "raw"). */

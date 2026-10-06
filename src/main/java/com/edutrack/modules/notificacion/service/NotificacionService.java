@@ -1,6 +1,11 @@
 package com.edutrack.modules.notificacion.service;
 
 import com.edutrack.common.service.EmailService;
+import java.util.Map;
+import java.util.List;
+import java.util.Collection;
+import com.edutrack.modules.usuario.entity.Usuario;
+import com.edutrack.modules.comunicacion.realtime.EventosTiempoReal;
 import com.edutrack.modules.notificacion.entity.Notificacion;
 import com.edutrack.modules.notificacion.repository.NotificacionRepository;
 import com.edutrack.modules.solicitud.entity.Solicitud;
@@ -18,6 +23,7 @@ public class NotificacionService {
     private final EmailService           emailService;
     private final NotificacionRepository notificacionRepository;
     private final UsuarioRepository      usuarioRepository;
+    private final EventosTiempoReal      eventos;
 
     public void notificarCambioEstado(Solicitud solicitud) {
         try {
@@ -70,15 +76,30 @@ public class NotificacionService {
 
     @Transactional
     public void guardar(Long usuarioId, String titulo, String mensaje, String tipo) {
-        usuarioRepository.findById(usuarioId).ifPresent(usuario -> {
-            Notificacion n = Notificacion.builder()
-                    .usuario(usuario)
-                    .titulo(titulo)
-                    .mensaje(mensaje)
-                    .tipo(tipo)
-                    .leida(false)
-                    .build();
-            notificacionRepository.save(n);
-        });
+        guardar(usuarioId, titulo, mensaje, tipo, null);
+    }
+
+    /** @param enlace sección del frontend a la que lleva (p. ej. "avisos?aviso=3"); el frontend antepone la ruta del rol */
+    @Transactional
+    public void guardar(Long usuarioId, String titulo, String mensaje, String tipo, String enlace) {
+        usuarioRepository.findById(usuarioId).ifPresent(usuario -> guardarVarios(List.of(usuario), titulo, mensaje, tipo, enlace));
+    }
+
+    /** Una notificación igual para varios usuarios (avisos masivos) en un solo guardado. */
+    @Transactional
+    public void guardarVarios(Collection<Usuario> usuarios, String titulo, String mensaje, String tipo, String enlace) {
+        // La columna admite 255 caracteres
+        String texto = mensaje.length() > 255 ? mensaje.substring(0, 252) + "..." : mensaje;
+        notificacionRepository.saveAll(usuarios.stream().map(usuario -> Notificacion.builder()
+                .usuario(usuario)
+                .titulo(titulo.length() > 255 ? titulo.substring(0, 252) + "..." : titulo)
+                .mensaje(texto)
+                .tipo(tipo)
+                .enlace(enlace)
+                .leida(false)
+                .build()).toList());
+        // La campana se actualiza al instante en quien esté conectado
+        eventos.publicar(usuarios.stream().map(Usuario::getId).toList(), EventosTiempoReal.NOTIFICACION,
+                Map.of("titulo", titulo));
     }
 }

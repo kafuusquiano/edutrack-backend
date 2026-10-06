@@ -101,6 +101,29 @@ def subir(ruta, token, campos, nombre_archivo, contenido, mime, campo_archivo="a
             return e.code, {}
 
 
+def multipart(ruta, token, partes, metodo="POST"):
+    """POST multipart con varias partes: (nombre, nombre_archivo|None, contenido, mime). Devuelve (status, json)."""
+    limite = "----edutrack-verificacion"
+    cuerpo = []
+    for nombre, archivo, contenido, mime in partes:
+        disp = f'form-data; name="{nombre}"' + (f'; filename="{archivo}"' if archivo else "")
+        datos = contenido if isinstance(contenido, bytes) else contenido.encode()
+        cuerpo.append(f"--{limite}\r\nContent-Disposition: {disp}\r\nContent-Type: {mime}\r\n\r\n".encode() + datos + b"\r\n")
+    cuerpo.append(f"--{limite}--\r\n".encode())
+    req = urllib.request.Request(API + ruta, method=metodo, data=b"".join(cuerpo), headers={
+        "Content-Type": f"multipart/form-data; boundary={limite}", "Authorization": "Bearer " + token,
+        "X-Forwarded-For": IP_EJECUCION})
+    try:
+        with urllib.request.urlopen(req) as resp:
+            return resp.status, json.loads(resp.read() or b"{}")
+    except urllib.error.HTTPError as e:
+        crudo = e.read()
+        try:
+            return e.code, json.loads(crudo or b"{}")
+        except ValueError:
+            return e.code, {}
+
+
 def descargar(ruta, token):
     """GET de un archivo. Devuelve (status, bytes, content_type)."""
     req = urllib.request.Request(API + ruta, headers={"Authorization": "Bearer " + token})
@@ -111,18 +134,21 @@ def descargar(ruta, token):
         return e.code, e.read(), e.headers.get("Content-Type", "")
 
 
-def existe_en_cloudinary(public_id, formato="pdf"):
+def existe_en_cloudinary(public_id, formato="pdf", recurso="image"):
     """Consulta a Cloudinary (con las credenciales del .env) si un archivo privado sigue existiendo.
 
     Usa la descarga firmada de la API, igual que el SDK (privateDownload): 200 = existe, 404 = borrado.
     """
     import hashlib, time
     nube, clave, secreto = ENV.get("CLOUDINARY_CLOUD_NAME"), ENV.get("CLOUDINARY_API_KEY"), ENV.get("CLOUDINARY_API_SECRET")
-    params = {"public_id": public_id, "format": formato, "type": "private",
+    # En "raw" (Word, Excel) la extensión ya forma parte del public_id
+    params = {"public_id": public_id, "type": "private",
               "timestamp": str(int(time.time())), "expires_at": str(int(time.time()) + 60)}
+    if recurso != "raw":
+        params["format"] = formato
     a_firmar = "&".join(f"{k}={params[k]}" for k in sorted(params)) + secreto
     params.update(api_key=clave, signature=hashlib.sha1(a_firmar.encode()).hexdigest())
-    url = f"https://api.cloudinary.com/v1_1/{nube}/image/download?" + urllib.parse.urlencode(params)
+    url = f"https://api.cloudinary.com/v1_1/{nube}/{recurso}/download?" + urllib.parse.urlencode(params)
     try:
         with urllib.request.urlopen(url) as resp:
             return resp.status == 200
@@ -190,7 +216,8 @@ def crear_institucion_prueba(email, nombre, rol):
 # ── Foto y restauración de la BD ──────────────────────────────────────────────
 # Los textos se guardan y restauran en HEX: así nunca pasan por la codificación de la consola.
 
-TABLAS_NUEVAS = ["notificaciones", "log_auditoria", "codigos_verificacion", "registro_horas",
+TABLAS_NUEVAS = ["adjuntos", "conversacion_lecturas", "mensajes", "conversaciones", "aviso_destinatarios", "avisos",
+                 "notificaciones", "log_auditoria", "codigos_verificacion", "registro_horas",
                  "documentos", "evaluaciones", "asistente_config", "curriculums", "mensajes_contacto", "solicitudes", "convenios",
                  "empresas", "usuarios", "instituciones"]
 
@@ -214,6 +241,13 @@ def restaurar(f):
     m = f["max"]
     s = [
         # Primero lo que referencia a filas nuevas
+        # Comunicación (V9): de las tablas hijas a las padres
+        f"DELETE FROM adjuntos WHERE id > {m['adjuntos']}",
+        f"DELETE FROM conversacion_lecturas WHERE id > {m['conversacion_lecturas']}",
+        f"DELETE FROM mensajes WHERE id > {m['mensajes']}",
+        f"DELETE FROM conversaciones WHERE id > {m['conversaciones']}",
+        f"DELETE FROM aviso_destinatarios WHERE id > {m['aviso_destinatarios']}",
+        f"DELETE FROM avisos WHERE id > {m['avisos']}",
         f"UPDATE solicitudes SET supervisor_id = NULL WHERE supervisor_id > {m['usuarios']}",
         f"DELETE FROM notificaciones WHERE id > {m['notificaciones']}",
         f"DELETE FROM log_auditoria WHERE id > {m['log_auditoria']}",
@@ -241,3 +275,136 @@ def restaurar(f):
         s.append(f"UPDATE instituciones SET nombre = CONVERT(UNHEX('{nombre_hex}') USING utf8mb4), "
                  f"horas_requeridas = {horas}, activa = {activa} WHERE id = {id_}")
     sql("; ".join(s) + ";")
+
+
+# ── Tiempo real: cliente STOMP mínimo sobre WebSocket ─────────────────────────
+
+class ClienteStomp:
+    """Conecta a /ws, autentica con el JWT en el CONNECT y recibe los eventos de /user/queue/eventos."""
+
+    def __init__(self, token=None, origen=None, suscribir="/user/queue/eventos"):
+        import base64, socket
+        partes = urllib.parse.urlparse(API)
+        self.sock = socket.create_connection((partes.hostname, partes.port or 80), timeout=5)
+        clave = base64.b64encode(os.urandom(16)).decode()
+        cabeceras = (f"GET /ws HTTP/1.1\r\nHost: {partes.hostname}:{partes.port}\r\nUpgrade: websocket\r\n"
+                     f"Connection: Upgrade\r\nSec-WebSocket-Key: {clave}\r\nSec-WebSocket-Version: 13\r\n"
+                     f"Sec-WebSocket-Protocol: v12.stomp\r\n" + (f"Origin: {origen}\r\n" if origen else "") + "\r\n")
+        self.sock.sendall(cabeceras.encode())
+        respuesta = b""
+        while b"\r\n\r\n" not in respuesta:
+            trozo = self.sock.recv(4096)
+            if not trozo:
+                break
+            respuesta += trozo
+        self.estado_http = int(respuesta.split(b" ")[1]) if respuesta else 0
+        self.resto = respuesta.split(b"\r\n\r\n", 1)[1] if b"\r\n\r\n" in respuesta else b""
+        self.conectado = False
+        self.error = None
+        self.eventos = []
+        if self.estado_http != 101:
+            return
+        cab = {"accept-version": "1.2", "heart-beat": "0,0", "host": partes.hostname}
+        if token:
+            cab["Authorization"] = "Bearer " + token
+        self.enviar_frame("CONNECT", cab)
+        frame = self._siguiente_frame(5)
+        if frame and frame[0] == "CONNECTED":
+            self.conectado = True
+            if suscribir:
+                self.enviar_frame("SUBSCRIBE", {"id": "sub-0", "destination": suscribir})
+        else:
+            self.error = frame
+
+    def enviar_frame(self, comando, cabeceras, cuerpo=""):
+        texto = comando + "\n" + "".join(f"{k}:{v}\n" for k, v in cabeceras.items()) + "\n" + cuerpo + "\x00"
+        self._enviar_ws(texto.encode())
+
+    def escribir(self, destino, datos):
+        self.enviar_frame("SEND", {"destination": destino, "content-type": "application/json"}, json.dumps(datos))
+
+    def recibir(self, segundos=2.0, tipo=None):
+        """Eventos recibidos durante unos segundos (o hasta el primero del tipo pedido)."""
+        import time
+        fin = time.time() + segundos
+        nuevos = []
+        while time.time() < fin:
+            frame = self._siguiente_frame(max(0.05, fin - time.time()))
+            if frame is None:
+                continue
+            comando, _, cuerpo = frame
+            if comando == "ERROR":
+                self.error = frame
+                break
+            if comando == "MESSAGE":
+                evento = json.loads(cuerpo)
+                nuevos.append(evento)
+                if tipo and evento.get("tipo") == tipo:
+                    break
+        self.eventos.extend(nuevos)
+        return nuevos
+
+    def cerrar(self):
+        try:
+            self._enviar_ws(b"", opcode=0x8)
+            self.sock.close()
+        except OSError:
+            pass
+
+    # ── Internos: marcos WebSocket (el cliente siempre enmascara) ──
+    def _enviar_ws(self, datos, opcode=0x1):
+        import struct
+        mascara = os.urandom(4)
+        n = len(datos)
+        cabecera = bytes([0x80 | opcode])
+        if n < 126:
+            cabecera += bytes([0x80 | n])
+        elif n < 65536:
+            cabecera += bytes([0x80 | 126]) + struct.pack(">H", n)
+        else:
+            cabecera += bytes([0x80 | 127]) + struct.pack(">Q", n)
+        self.sock.sendall(cabecera + mascara + bytes(b ^ mascara[i % 4] for i, b in enumerate(datos)))
+
+    def _leer(self, n):
+        while len(self.resto) < n:
+            trozo = self.sock.recv(65536)
+            if not trozo:
+                raise ConnectionError("conexión cerrada")
+            self.resto += trozo
+        datos, self.resto = self.resto[:n], self.resto[n:]
+        return datos
+
+    def _mensaje_ws(self, timeout):
+        import socket, struct
+        self.sock.settimeout(timeout)
+        try:
+            b1, b2 = self._leer(2)
+        except (socket.timeout, TimeoutError):
+            return None
+        except (ConnectionError, OSError):
+            return b"\x00CERRADO"
+        self.sock.settimeout(5)
+        n = b2 & 0x7F
+        if n == 126:
+            n = struct.unpack(">H", self._leer(2))[0]
+        elif n == 127:
+            n = struct.unpack(">Q", self._leer(8))[0]
+        datos = self._leer(n)
+        opcode = b1 & 0x0F
+        if opcode == 0x8:
+            return b"\x00CERRADO"
+        return datos if opcode in (0x1, 0x2) else b""
+
+    def _siguiente_frame(self, timeout):
+        datos = self._mensaje_ws(timeout)
+        if datos is None:
+            return None
+        if datos == b"\x00CERRADO":
+            return ("ERROR", {}, "conexión cerrada")
+        texto = datos.decode("utf-8", "replace").lstrip("\n")
+        if not texto:
+            return None
+        cabecera, _, cuerpo = texto.partition("\n\n")
+        lineas = cabecera.split("\n")
+        cab = dict(l.split(":", 1) for l in lineas[1:] if ":" in l)
+        return (lineas[0], cab, cuerpo.rstrip("\x00"))
