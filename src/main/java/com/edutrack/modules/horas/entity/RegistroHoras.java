@@ -1,9 +1,12 @@
 package com.edutrack.modules.horas.entity;
-// Entidad RegistroHoras (fecha, horas, descripción, solicitud)
-import com.edutrack.modules.solicitud.entity.Solicitud;
+// Entidad RegistroHoras (fecha, horas, descripción, solicitud) con su revisión
 import com.edutrack.common.tenant.TenantEntity;
+import com.edutrack.modules.solicitud.entity.Solicitud;
+import com.edutrack.modules.usuario.entity.Usuario;
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -31,6 +34,21 @@ public class RegistroHoras extends TenantEntity {
     private Integer horas;
 
     private String descripcion;
+
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Column(nullable = false, length = 15)
+    @Builder.Default
+    private EstadoHoras estado = EstadoHoras.PENDIENTE;
+
+    @ManyToOne
+    @JoinColumn(name = "revisado_por")
+    private Usuario revisadoPor;
+
+    private LocalDateTime revisadoEn;
+
+    @Column(length = 500)
+    private String comentarioRevision;
 
     @Column(updatable = false)
     private LocalDateTime creadoEn;

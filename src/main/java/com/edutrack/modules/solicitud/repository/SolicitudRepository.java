@@ -7,6 +7,8 @@ import java.util.List;
 
 public interface SolicitudRepository extends JpaRepository<Solicitud, Long> {
     List<Solicitud> findByEstudianteId(Long estudianteId);
+    boolean existsByEstudianteIdAndEstadoIn(Long estudianteId, java.util.Collection<EstadoSolicitud> estados);
+    boolean existsByConvenioId(Long convenioId);
     List<Solicitud> findByEmpresaId(Long empresaId);
     List<Solicitud> findBySupervisorId(Long supervisorId);
     boolean existsByEstudianteIdAndEmpresaId(Long estudianteId, Long empresaId);

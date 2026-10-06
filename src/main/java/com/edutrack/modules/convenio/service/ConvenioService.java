@@ -12,6 +12,7 @@ import com.edutrack.modules.convenio.entity.Convenio;
 import com.edutrack.modules.convenio.entity.EstadoConvenio;
 import com.edutrack.modules.convenio.repository.ConvenioRepository;
 import com.edutrack.modules.empresa.repository.EmpresaRepository;
+import com.edutrack.modules.solicitud.repository.SolicitudRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -25,6 +26,7 @@ public class ConvenioService {
     private final ConvenioRepository convenioRepository;
     private final EmpresaRepository  empresaRepository;
     private final ControlAcceso      controlAcceso;
+    private final SolicitudRepository solicitudRepository;
 
     /** Coordinación: todos. Empresa y sus supervisores: los de la empresa. Estudiante: solo activos. */
     public List<ConvenioDTO> getAll() {
@@ -80,6 +82,9 @@ public class ConvenioService {
     public void delete(Long id) {
         if (!convenioRepository.existsById(id))
             throw new ResourceNotFoundException("Convenio no encontrado");
+        if (solicitudRepository.existsByConvenioId(id)) {
+            throw new BadRequestException("Este convenio tiene prácticas registradas: desactívalo en lugar de eliminarlo");
+        }
         convenioRepository.deleteById(id);
     }
 

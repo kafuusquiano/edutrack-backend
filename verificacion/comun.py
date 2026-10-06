@@ -216,7 +216,7 @@ def crear_institucion_prueba(email, nombre, rol):
 # ── Foto y restauración de la BD ──────────────────────────────────────────────
 # Los textos se guardan y restauran en HEX: así nunca pasan por la codificación de la consola.
 
-TABLAS_NUEVAS = ["adjuntos", "conversacion_lecturas", "mensajes", "conversaciones", "aviso_destinatarios", "avisos",
+TABLAS_NUEVAS = ["constancias", "informes_semanales", "planes_practica", "adjuntos", "conversacion_lecturas", "mensajes", "conversaciones", "aviso_destinatarios", "avisos",
                  "notificaciones", "log_auditoria", "codigos_verificacion", "registro_horas",
                  "documentos", "evaluaciones", "asistente_config", "curriculums", "mensajes_contacto", "solicitudes", "convenios",
                  "empresas", "usuarios", "instituciones"]
@@ -230,7 +230,7 @@ def _filas(consulta):
 def foto():
     return {
         "max": {t: int(sql(f"SELECT COALESCE(MAX(id), 0) FROM {t}")) for t in TABLAS_NUEVAS},
-        "solicitudes": _filas("SELECT id, estado, COALESCE(supervisor_id, 'NULL') FROM solicitudes"),
+        "solicitudes": _filas("SELECT id, estado, COALESCE(supervisor_id, 'NULL'), COALESCE(HEX(motivo_estado), '-') FROM solicitudes"),
         "convenios": _filas("SELECT id, activo + 0, estado FROM convenios"),
         "usuarios": _filas("SELECT id, activo + 0, HEX(nombre) FROM usuarios"),
         "instituciones": _filas("SELECT id, HEX(nombre), horas_requeridas, activa + 0 FROM instituciones"),
@@ -241,6 +241,10 @@ def restaurar(f):
     m = f["max"]
     s = [
         # Primero lo que referencia a filas nuevas
+        # Seguimiento y constancias (V10)
+        f"DELETE FROM constancias WHERE id > {m['constancias']}",
+        f"DELETE FROM informes_semanales WHERE id > {m['informes_semanales']}",
+        f"DELETE FROM planes_practica WHERE id > {m['planes_practica']}",
         # Comunicación (V9): de las tablas hijas a las padres
         f"DELETE FROM adjuntos WHERE id > {m['adjuntos']}",
         f"DELETE FROM conversacion_lecturas WHERE id > {m['conversacion_lecturas']}",
@@ -265,8 +269,10 @@ def restaurar(f):
         f"DELETE FROM usuarios WHERE id > {m['usuarios']}",
         f"DELETE FROM instituciones WHERE id > {m['instituciones']}",
     ]
-    for id_, estado, supervisor in f["solicitudes"]:
-        s.append(f"UPDATE solicitudes SET estado = '{estado}', supervisor_id = {supervisor} WHERE id = {id_}")
+    for id_, estado, supervisor, motivo_hex in f["solicitudes"]:
+        # '-' = sin motivo (una columna vacía al final de la fila se perdería al leerla)
+        motivo = f"CONVERT(UNHEX('{motivo_hex}') USING utf8mb4)" if motivo_hex != "-" else "NULL"
+        s.append(f"UPDATE solicitudes SET estado = '{estado}', supervisor_id = {supervisor}, motivo_estado = {motivo} WHERE id = {id_}")
     for id_, activo, estado in f["convenios"]:
         s.append(f"UPDATE convenios SET activo = {activo}, estado = '{estado}' WHERE id = {id_}")
     for id_, activo, nombre_hex in f["usuarios"]:

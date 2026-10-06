@@ -18,5 +18,6 @@ public enum Permiso {
     INSTITUCION_CONFIGURAR,   // nombre y horas requeridas de la institución
     CV_GESTIONAR,             // el estudiante sube, reemplaza, elimina y hace visible su CV
     TALENTO_VER,              // la empresa explora el directorio de talento
-    AVISO_ENVIAR              // enviar avisos a estudiantes (coordinación, empresa, supervisor)
+    AVISO_ENVIAR,             // enviar avisos a estudiantes (coordinación, empresa, supervisor)
+    HORAS_REVISAR             // aprobar o rechazar horas (empresa, supervisor asignado, coordinación)
 }

@@ -12,6 +12,7 @@ public interface NotificacionRepository extends JpaRepository<Notificacion, Long
     long countByUsuarioEmailAndLeidaFalse(String email);
     boolean existsByUsuarioIdAndMensajeAndCreadoEnAfter(Long usuarioId, String mensaje, LocalDateTime desde);
     List<Notificacion> findByUsuarioIdAndEnlaceAndLeidaFalse(Long usuarioId, String enlace);
+    boolean existsByUsuarioIdAndTituloAndEnlaceAndLeidaFalse(Long usuarioId, String titulo, String enlace);
     List<Notificacion> findByUsuarioIdAndEnlaceStartingWithAndLeidaFalse(Long usuarioId, String prefijo);
 
     @org.springframework.data.jpa.repository.Modifying

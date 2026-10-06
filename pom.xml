@@ -29,6 +29,17 @@
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-web</artifactId>
     </dependency>
+    <!-- Constancia de prácticas en PDF con código QR de verificación -->
+    <dependency>
+      <groupId>com.github.librepdf</groupId>
+      <artifactId>openpdf</artifactId>
+      <version>1.4.2</version>
+    </dependency>
+    <dependency>
+      <groupId>com.google.zxing</groupId>
+      <artifactId>core</artifactId>
+      <version>3.5.3</version>
+    </dependency>
     <!-- Chat y notificaciones en tiempo real (STOMP sobre WebSocket) -->
     <dependency>
       <groupId>org.springframework.boot</groupId>

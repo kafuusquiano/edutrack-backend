@@ -46,7 +46,7 @@ public class ReporteService {
     public List<Map<String, Object>> getEstudiantesRiesgo() {
         return solicitudRepository.findByEstado(EstadoSolicitud.EN_CURSO).stream()
                 .map(s -> {
-                    Integer horas = horasRepository.sumHorasBySolicitudId(s.getId());
+                    Integer horas = horasRepository.sumHorasAprobadas(s.getId());
                     return Map.<String, Object>of(
                             "id",              s.getEstudiante().getId(),
                             "nombre",          s.getEstudiante().getNombre(),
@@ -81,7 +81,7 @@ public class ReporteService {
             int rowNum = 1;
             for (Solicitud s : solicitudes) {
                 Row row = sheet1.createRow(rowNum++);
-                Integer horas = horasRepository.sumHorasBySolicitudId(s.getId());
+                Integer horas = horasRepository.sumHorasAprobadas(s.getId());
                 row.createCell(0).setCellValue(s.getId());
                 row.createCell(1).setCellValue(s.getEstudiante().getNombre());
                 row.createCell(2).setCellValue(s.getEstudiante().getCarrera() != null ? s.getEstudiante().getCarrera() : "—");

@@ -68,13 +68,13 @@ def ejecutar(r):
     r.check("empresa1 finaliza sin horas suficientes", 400, st, cuerpo.get("message"))
     r.check("coordinador reabre FINALIZADA", 400, llamar("PATCH", "/solicitudes/3/estado", coord, {"estado": "APROBADA"})[0])
     r.check("estado inválido", 400, llamar("PATCH", "/solicitudes/1/estado", coord, {"estado": "INVENTADO"})[0])
-    r.check("coordinador cancela EN_CURSO", 200, llamar("PATCH", "/solicitudes/2/estado", coord, {"estado": "CANCELADA"})[0])
+    r.check("coordinador cancela EN_CURSO", 200, llamar("PATCH", "/solicitudes/2/estado", coord, {"estado": "CANCELADA", "motivo": "Prueba de permisos"})[0])
     r.check("coordinador aprueba PENDIENTE", 200, llamar("PATCH", "/solicitudes/1/estado", coord, {"estado": "APROBADA"})[0])
     # La notificación se guarda en el hilo de la petición: con la institución correcta (no la pierde el envío asíncrono)
     notif = sql("SELECT n.institucion_id FROM notificaciones n JOIN usuarios u ON u.id = n.usuario_id "
                 "WHERE u.email = 'estudiante3@test.com' AND n.mensaje LIKE '%APROBADA%' ORDER BY n.id DESC LIMIT 1")
     r.check("el estudiante recibe la notificación en su institución", "1", notif)
-    r.check("empresa1 rechaza APROBADA de su empresa", 200, llamar("PATCH", "/solicitudes/1/estado", emp1, {"estado": "RECHAZADA"})[0])
+    r.check("empresa1 rechaza APROBADA de su empresa", 200, llamar("PATCH", "/solicitudes/1/estado", emp1, {"estado": "RECHAZADA", "motivo": "Prueba de permisos"})[0])
 
     r.seccion("Escrituras por propiedad (solicitud 3, FINALIZADA)")
     horas = {"solicitudId": 3, "fecha": "2026-10-01", "horas": 1, "descripcion": "x"}

@@ -85,6 +85,14 @@ public class NotificacionService {
         usuarioRepository.findById(usuarioId).ifPresent(usuario -> guardarVarios(List.of(usuario), titulo, mensaje, tipo, enlace));
     }
 
+    /** Como guardar, pero no repite si el usuario tiene una igual sin leer (p. ej. "Horas por revisar"). */
+    @Transactional
+    public void guardarSiNoPendiente(Long usuarioId, String titulo, String mensaje, String tipo, String enlace) {
+        if (!notificacionRepository.existsByUsuarioIdAndTituloAndEnlaceAndLeidaFalse(usuarioId, titulo, enlace)) {
+            guardar(usuarioId, titulo, mensaje, tipo, enlace);
+        }
+    }
+
     /** Una notificación igual para varios usuarios (avisos masivos) en un solo guardado. */
     @Transactional
     public void guardarVarios(Collection<Usuario> usuarios, String titulo, String mensaje, String tipo, String enlace) {

@@ -55,6 +55,10 @@ public class Solicitud extends TenantEntity {
     @Builder.Default
     private Boolean evaluada = false;
 
+    // Por qué se rechazó o canceló (se le comunica al estudiante)
+    @Column(length = 500)
+    private String motivoEstado;
+
     @Column(updatable = false)
     private LocalDateTime creadoEn;
 

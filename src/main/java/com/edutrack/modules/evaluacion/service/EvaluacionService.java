@@ -1,6 +1,7 @@
 package com.edutrack.modules.evaluacion.service;
 // Lógica de evaluación empresa→estudiante y estudiante→empresa
 import com.edutrack.common.exception.BadRequestException;
+import com.edutrack.modules.constancia.service.ConstanciaService;
 import com.edutrack.modules.evaluacion.dto.EvaluacionResponseDTO;
 import com.edutrack.common.exception.ResourceNotFoundException;
 import com.edutrack.modules.evaluacion.dto.EvaluacionDTO;
@@ -24,6 +25,10 @@ public class EvaluacionService {
     private final EvaluacionRepository evaluacionRepository;
     private final SolicitudRepository  solicitudRepository;
     private final ControlAcceso        controlAcceso;
+    private final ConstanciaService    constanciaService;
+
+    private static final List<String> CRITERIOS =
+            List.of("puntualidad", "responsabilidad", "trabajoEquipo", "conocimientos", "comunicacion");
 
     public List<EvaluacionResponseDTO> getBySolicitud(Long solicitudId) {
         controlAcceso.verificarLectura(solicitudRepository.findById(solicitudId)
@@ -50,6 +55,15 @@ public class EvaluacionService {
                 .ifPresent(e -> { throw new BadRequestException("Ya existe una evaluación de este tipo para esta solicitud"); });
 
         Map<String, Integer> p = dto.getPuntajes();
+        for (String criterio : CRITERIOS) {
+            Integer valor = p.get(criterio);
+            if (valor == null || valor < 1 || valor > 5) {
+                throw new BadRequestException("Califica todos los criterios con una nota de 1 a 5");
+            }
+        }
+        if (dto.getComentario() != null && dto.getComentario().length() > 1000) {
+            throw new BadRequestException("El comentario no puede superar 1000 caracteres");
+        }
 
         Evaluacion evaluacion = Evaluacion.builder()
                 .solicitud(solicitud)
@@ -63,6 +77,8 @@ public class EvaluacionService {
                 .build();
 
         Evaluacion saved = evaluacionRepository.save(evaluacion);
+        // La nota de la empresa aparece en la constancia del estudiante
+        if (dto.getTipo() == TipoEvaluacion.EMPRESA_A_ESTUDIANTE) constanciaService.actualizarEvaluacion(solicitud.getId());
 
         // Marcar solicitud como evaluada si ambas evaluaciones existen
         List<Evaluacion> evaluaciones = evaluacionRepository.findBySolicitudId(dto.getSolicitudId());

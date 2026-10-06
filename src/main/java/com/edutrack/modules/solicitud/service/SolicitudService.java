@@ -1,6 +1,8 @@
 package com.edutrack.modules.solicitud.service;
 
 import com.edutrack.common.exception.BadRequestException;
+import com.edutrack.modules.convenio.entity.EstadoConvenio;
+import com.edutrack.modules.constancia.service.ConstanciaService;
 import com.edutrack.modules.curriculum.repository.CurriculumRepository;
 import com.edutrack.common.exception.ResourceNotFoundException;
 import com.edutrack.common.exception.UnauthorizedException;
@@ -42,6 +44,10 @@ public class SolicitudService {
     private final ControlAcceso controlAcceso;
     private final EvaluacionRepository evaluacionRepository;
     private final CurriculumRepository curriculumRepository;
+    private final ConstanciaService constanciaService;
+
+    private static final java.util.Set<EstadoSolicitud> EN_PROCESO = java.util.EnumSet.of(
+            EstadoSolicitud.PENDIENTE, EstadoSolicitud.APROBADA, EstadoSolicitud.EN_CURSO);
 
     public List<SolicitudDTO> getAll() {
         // También lo invoca EduBot directamente: se valida aquí además de en el controller
@@ -83,8 +89,25 @@ public class SolicitudService {
         }
         var convenio = convenioRepository.findById(dto.getConvenioId())
                 .orElseThrow(() -> new ResourceNotFoundException("Convenio no encontrado"));
-        if (!Boolean.TRUE.equals(convenio.getActivo())) {
-            throw new BadRequestException("El convenio no está activo");
+        if (!Boolean.TRUE.equals(convenio.getActivo()) || convenio.getEstado() == EstadoConvenio.VENCIDO) {
+            throw new BadRequestException("El convenio con esta empresa no está vigente");
+        }
+        if (!dto.getFechaFin().isAfter(dto.getFechaInicio())) {
+            throw new BadRequestException("La fecha de fin debe ser posterior a la de inicio");
+        }
+        if (dto.getFechaFin().isAfter(dto.getFechaInicio().plusYears(2))) {
+            throw new BadRequestException("Una práctica no puede durar más de 2 años");
+        }
+        if (dto.getFechaFin().isAfter(convenio.getFechaFin())) {
+            throw new BadRequestException("La práctica no puede terminar después del vencimiento del convenio ("
+                    + convenio.getFechaFin() + ")");
+        }
+        if (dto.getDescripcion() != null && dto.getDescripcion().length() > 255) {
+            throw new BadRequestException("La descripción no puede superar 255 caracteres");
+        }
+        // Una práctica a la vez: evita postulaciones duplicadas y horas repartidas en varias prácticas
+        if (solicitudRepository.existsByEstudianteIdAndEstadoIn(estudiante.getId(), EN_PROCESO)) {
+            throw new BadRequestException("Ya tienes una práctica pendiente o en curso");
         }
         Solicitud solicitud = Solicitud.builder()
                 .estudiante(estudiante)
@@ -96,7 +119,10 @@ public class SolicitudService {
                 .estado(EstadoSolicitud.PENDIENTE)
                 .evaluada(false)
                 .build();
-        return toDTO(solicitudRepository.save(solicitud));
+        Solicitud guardada = solicitudRepository.save(solicitud);
+        notificarCoordinacion(guardada, "Nueva solicitud de práctica",
+                estudiante.getNombre() + " postuló a " + convenio.getEmpresa().getNombre());
+        return toDTO(guardada);
     }
 
     /**
@@ -141,21 +167,35 @@ public class SolicitudService {
         if (!permitida) {
             throw new BadRequestException("No se puede pasar de " + actual + " a " + nuevoEstado);
         }
+        String motivo = body.get("motivo") == null || body.get("motivo").isBlank() ? null : body.get("motivo").strip();
+        if ((nuevoEstado == EstadoSolicitud.RECHAZADA || nuevoEstado == EstadoSolicitud.CANCELADA) && motivo == null) {
+            throw new BadRequestException("Indica el motivo: se le comunicará al estudiante");
+        }
+        if (motivo != null && motivo.length() > 500) throw new BadRequestException("El motivo no puede superar 500 caracteres");
 
         // Solo se FINALIZA con las horas requeridas de la institución
         if (nuevoEstado == EstadoSolicitud.FINALIZADA) {
             int horasRequeridas  = institucionService.getHorasRequeridas(solicitud.getInstitucionId());
-            int horasRegistradas = registroHorasRepository.sumHorasBySolicitudId(solicitud.getId());
+            int horasRegistradas = registroHorasRepository.sumHorasAprobadas(solicitud.getId());
             if (horasRegistradas < horasRequeridas) {
                 throw new BadRequestException(
                         "No se puede finalizar la práctica: el estudiante tiene "
-                        + horasRegistradas + " de " + horasRequeridas + " horas requeridas.");
+                        + horasRegistradas + " de " + horasRequeridas + " horas aprobadas requeridas.");
             }
         }
 
         solicitud.setEstado(nuevoEstado);
+        if (motivo != null) solicitud.setMotivoEstado(motivo);
         Solicitud saved = solicitudRepository.save(solicitud);
         notificacionService.notificarCambioEstado(saved);
+        if (nuevoEstado == EstadoSolicitud.APROBADA) {
+            // La empresa debe confirmar el inicio: se le avisa
+            usuarioRepository.findByEmpresaIdAndRol(saved.getEmpresa().getId(), Rol.EMPRESA).forEach(adminEmpresa ->
+                    notificacionService.guardar(adminEmpresa.getId(), "Practicante aprobado",
+                            "La coordinación aprobó la práctica de " + saved.getEstudiante().getNombre()
+                                    + ". Confirma su inicio cuando empiece.", "INFO", "practicas?solicitud=" + saved.getId()));
+        }
+        if (nuevoEstado == EstadoSolicitud.FINALIZADA) constanciaService.emitir(saved);
         return toDTO(saved);
     }
 
@@ -184,6 +224,12 @@ public class SolicitudService {
         return toDTO(solicitudRepository.save(solicitud));
     }
 
+    private void notificarCoordinacion(Solicitud s, String titulo, String mensaje) {
+        usuarioRepository.findByInstitucionIdAndRolInAndActivoTrue(s.getInstitucionId(),
+                        List.of(Rol.COORDINADOR, Rol.ADMIN_INSTITUCION))
+                .forEach(u -> notificacionService.guardar(u.getId(), titulo, mensaje, "INFO", "practicas?solicitud=" + s.getId()));
+    }
+
     private SolicitudDTO toDTO(Solicitud s) {
         // "evaluada" y el puntaje se refieren a la evaluación de quien consulta:
         // el estudiante ve la suya sobre la empresa; la empresa, la suya sobre el practicante
@@ -206,6 +252,7 @@ public class SolicitudService {
                 .fechaInicio(s.getFechaInicio())
                 .fechaFin(s.getFechaFin())
                 .descripcion(s.getDescripcion())
+                .motivoEstado(s.getMotivoEstado())
                 .evaluada(evaluada)
                 .puntajePromedio(puntajePromedio)
                 .estudiante(s.getEstudiante() == null ? null : SolicitudDTO.EstudianteInfo.builder()
