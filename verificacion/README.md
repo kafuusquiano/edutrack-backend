@@ -16,6 +16,7 @@ Solo usan la librería estándar de Python 3.10+.
 | `admin` | Panel del administrador de institución, invitaciones, configuración y auditoría |
 | `archivos` | Documentos privados en Cloudinary: formato real, acceso por permisos y borrado efectivo. **Usa la cuenta de Cloudinary del `.env`** (sube un PDF mínimo y lo elimina) |
 | `cv` | CV del estudiante: formato, quién puede verlo, directorio de talento, consentimiento, aviso de visita y borrado real. **Usa Cloudinary** |
+| `contacto` | Formulario público: validaciones, consentimiento, honeypot y límite de 5 mensajes por hora por IP |
 
 ## Cómo ejecutarlas
 

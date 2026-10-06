@@ -51,6 +51,7 @@ public class SecurityConfig {
                     // Despacho interno de errores: sin esto un 403/404 llega al cliente como 401 (y cierra la sesión)
                     "/error",
                     "/api/auth/**",
+                    "/api/public/**",
                     "/actuator/health",
                     "/swagger-ui/**",
                     "/swagger-ui.html",

@@ -58,9 +58,9 @@ def sql(consulta):
 
 # ── API ───────────────────────────────────────────────────────────────────────
 
-def llamar(metodo, ruta, token=None, cuerpo=None):
-    """Devuelve (status, cuerpo_json). Los errores HTTP no lanzan excepción."""
-    cabeceras = {"Content-Type": "application/json"}
+def llamar(metodo, ruta, token=None, cuerpo=None, extra=None):
+    """Devuelve (status, cuerpo_json). Los errores HTTP no lanzan excepción. extra: cabeceras adicionales."""
+    cabeceras = {"Content-Type": "application/json", **(extra or {})}
     if token:
         cabeceras["Authorization"] = "Bearer " + token
     req = urllib.request.Request(API + ruta, method=metodo, headers=cabeceras)
@@ -188,7 +188,7 @@ def crear_institucion_prueba(email, nombre, rol):
 # Los textos se guardan y restauran en HEX: así nunca pasan por la codificación de la consola.
 
 TABLAS_NUEVAS = ["notificaciones", "log_auditoria", "codigos_verificacion", "registro_horas",
-                 "documentos", "evaluaciones", "asistente_config", "curriculums", "solicitudes", "convenios",
+                 "documentos", "evaluaciones", "asistente_config", "curriculums", "mensajes_contacto", "solicitudes", "convenios",
                  "empresas", "usuarios", "instituciones"]
 
 
@@ -220,6 +220,7 @@ def restaurar(f):
         f"DELETE FROM evaluaciones WHERE id > {m['evaluaciones']}",
         f"DELETE FROM asistente_config WHERE id > {m['asistente_config']}",
         f"DELETE FROM curriculums WHERE id > {m['curriculums']}",
+        f"DELETE FROM mensajes_contacto WHERE id > {m['mensajes_contacto']}",
         f"DELETE FROM solicitudes WHERE id > {m['solicitudes']}",
         f"DELETE FROM convenios WHERE id > {m['convenios']}",
         f"UPDATE usuarios SET empresa_id = NULL WHERE id > {m['usuarios']}",

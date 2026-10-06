@@ -1,6 +1,7 @@
 package com.edutrack.common.service;
 
 import jakarta.mail.MessagingException;
+import org.springframework.web.util.HtmlUtils;
 import java.nio.charset.StandardCharsets;
 import java.net.URLEncoder;
 import org.springframework.beans.factory.annotation.Value;
@@ -293,6 +294,22 @@ public class EmailService {
                ));
     }
 
+    /** Aviso al buzón de la plataforma de un mensaje del formulario de contacto (responder = remitente). */
+    public void enviarMensajeContacto(String buzon, String nombre, String email, String asunto, String mensaje) {
+        // Todo lo escrito por el visitante se escapa: es texto de cualquiera de internet dentro de HTML
+        String cuerpo = """
+            <p style='margin:0 0 6px;color:#6b7280;font-size:13px;'><strong>De:</strong> %s &lt;%s&gt;</p>
+            <p style='margin:0 0 16px;color:#6b7280;font-size:13px;'><strong>Asunto:</strong> %s</p>
+            <div style='background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:16px;
+                        color:#374151;font-size:14px;line-height:1.6;white-space:pre-wrap;'>%s</div>
+            """.formatted(HtmlUtils.htmlEscape(nombre), HtmlUtils.htmlEscape(email),
+                          HtmlUtils.htmlEscape(asunto), HtmlUtils.htmlEscape(mensaje));
+        enviar(buzon, "Contacto web: " + asunto,
+               buildEmail("Nuevo mensaje de contacto", "Responde a este correo para contestar directamente.",
+                          cuerpo, null, null),
+               email);
+    }
+
     // ══════════════════════════════════════════════════════════════════
     //  CONSTRUCTORES INTERNOS
     // ══════════════════════════════════════════════════════════════════
@@ -392,6 +409,10 @@ public class EmailService {
     }
 
     private void enviar(String destinatario, String asunto, String html) {
+        enviar(destinatario, asunto, html, null);
+    }
+
+    private void enviar(String destinatario, String asunto, String html, String responderA) {
         try {
             MimeMessage message = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
@@ -399,6 +420,7 @@ public class EmailService {
             helper.setTo(destinatario);
             helper.setSubject(asunto);
             helper.setText(html, true);
+            if (responderA != null) helper.setReplyTo(responderA);
             mailSender.send(message);
             log.info("Email '{}' enviado a: {}", asunto, destinatario);
         } catch (MessagingException | UnsupportedEncodingException e) {
