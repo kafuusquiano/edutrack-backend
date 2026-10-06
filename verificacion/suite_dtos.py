@@ -4,7 +4,8 @@ from comun import llamar, login
 NOMBRE = "dtos"
 
 # Siempre sensibles; "usuario" y "solicitud" solo como objeto anidado (en auditoría "usuario" es el email del autor)
-SENSIBLES = {"password", "authorities", "publicId", "institucionId", "username"}
+# "url": los documentos y el CV son privados; nunca debe aparecer una URL de archivo
+SENSIBLES = {"password", "authorities", "publicId", "institucionId", "username", "url"}
 ANIDADOS_PROHIBIDOS = {"usuario", "solicitud"}
 
 
@@ -31,7 +32,7 @@ def ejecutar(r):
         ("/empresas", coord, {"id", "nombre", "ruc", "sector", "direccion", "telefono", "contactoNombre", "contactoEmail"}),
         ("/empresas/mi-empresa", emp2, {"id", "nombre", "ruc", "sector", "direccion", "telefono", "contactoNombre", "contactoEmail"}),
         ("/horas/solicitud/3", est2, {"id", "fecha", "horas", "descripcion"}),
-        ("/documentos/solicitud/3", est2, {"id", "tipo", "nombre", "url", "fechaSubida"}),
+        ("/documentos/solicitud/3", est2, {"id", "tipo", "nombre", "fechaSubida"}),
         ("/evaluaciones/solicitud/3", est2, {"id", "tipo", "puntajePromedio", "comentario"}),
         ("/notificaciones", est2, {"id", "titulo", "mensaje", "tipo", "leida", "creadoEn"}),
         ("/auditoria", coord, set()),

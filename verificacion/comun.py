@@ -8,6 +8,7 @@ import os
 import re
 import subprocess
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -73,6 +74,66 @@ def llamar(metodo, ruta, token=None, cuerpo=None):
             return e.code, json.loads(crudo or b"{}")
         except ValueError:
             return e.code, {}
+
+
+def subir(ruta, token, campos, nombre_archivo, contenido, mime, campo_archivo="archivo"):
+    """POST multipart/form-data con un archivo. Devuelve (status, cuerpo_json)."""
+    limite = "----edutrack-verificacion"
+    partes = []
+    for clave, valor in campos.items():
+        partes.append(f'--{limite}\r\nContent-Disposition: form-data; name="{clave}"\r\n\r\n{valor}\r\n'.encode())
+    partes.append(f'--{limite}\r\nContent-Disposition: form-data; name="{campo_archivo}"; '
+                  f'filename="{nombre_archivo}"\r\nContent-Type: {mime}\r\n\r\n'.encode() + contenido + b"\r\n")
+    partes.append(f"--{limite}--\r\n".encode())
+    req = urllib.request.Request(API + ruta, method="POST", data=b"".join(partes), headers={
+        "Content-Type": f"multipart/form-data; boundary={limite}", "Authorization": "Bearer " + token})
+    try:
+        with urllib.request.urlopen(req) as resp:
+            return resp.status, json.loads(resp.read() or b"{}")
+    except urllib.error.HTTPError as e:
+        crudo = e.read()
+        try:
+            return e.code, json.loads(crudo or b"{}")
+        except ValueError:
+            return e.code, {}
+
+
+def descargar(ruta, token):
+    """GET de un archivo. Devuelve (status, bytes, content_type)."""
+    req = urllib.request.Request(API + ruta, headers={"Authorization": "Bearer " + token})
+    try:
+        with urllib.request.urlopen(req) as resp:
+            return resp.status, resp.read(), resp.headers.get("Content-Type", "")
+    except urllib.error.HTTPError as e:
+        return e.code, e.read(), e.headers.get("Content-Type", "")
+
+
+def existe_en_cloudinary(public_id, formato="pdf"):
+    """Consulta a Cloudinary (con las credenciales del .env) si un archivo privado sigue existiendo.
+
+    Usa la descarga firmada de la API, igual que el SDK (privateDownload): 200 = existe, 404 = borrado.
+    """
+    import hashlib, time
+    nube, clave, secreto = ENV.get("CLOUDINARY_CLOUD_NAME"), ENV.get("CLOUDINARY_API_KEY"), ENV.get("CLOUDINARY_API_SECRET")
+    params = {"public_id": public_id, "format": formato, "type": "private",
+              "timestamp": str(int(time.time())), "expires_at": str(int(time.time()) + 60)}
+    a_firmar = "&".join(f"{k}={params[k]}" for k in sorted(params)) + secreto
+    params.update(api_key=clave, signature=hashlib.sha1(a_firmar.encode()).hexdigest())
+    url = f"https://api.cloudinary.com/v1_1/{nube}/image/download?" + urllib.parse.urlencode(params)
+    try:
+        with urllib.request.urlopen(url) as resp:
+            return resp.status == 200
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return False
+        raise RuntimeError(f"Cloudinary respondió HTTP {e.code} al verificar {public_id}")
+
+
+# Archivos mínimos válidos para las pruebas de subida
+PDF_MINIMO = (b"%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>"
+              b"endobj 3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF")
+PNG_MINIMO = bytes.fromhex("89504e470d0a1a0a0000000d4948445200000001000000010806000000"
+                           "1f15c4890000000d49444154789c6360000002000154a24f5d0000000049454e44ae426082")
 
 
 def login(email, password):

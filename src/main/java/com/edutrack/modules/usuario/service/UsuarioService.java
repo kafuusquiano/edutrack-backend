@@ -10,7 +10,7 @@ import com.edutrack.modules.usuario.entity.Rol;
 import com.edutrack.modules.usuario.entity.Usuario;
 import com.edutrack.modules.usuario.repository.CodigoVerificacionRepository;
 import com.edutrack.modules.usuario.repository.UsuarioRepository;
-import com.edutrack.common.service.CloudinaryService;
+import com.edutrack.common.service.AlmacenamientoArchivos;
 import com.edutrack.security.ControlAcceso;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -34,7 +34,7 @@ public class UsuarioService {
     private final CodigoVerificacionRepository codigoRepo;
     private final EmailService                 emailService;
     private final PasswordEncoder              passwordEncoder;
-    private final CloudinaryService            cloudinaryService;
+    private final AlmacenamientoArchivos       almacenamiento;
     private final ControlAcceso                controlAcceso;
 
     private static final String TIPO_CAMBIO_PASSWORD = "CAMBIO_PASSWORD";
@@ -156,9 +156,9 @@ public class UsuarioService {
         controlAcceso.verificarMismoUsuario(id);
         Usuario u = getEntidadById(id);
         if (u.getFotoPerfil() != null) {
-            cloudinaryService.eliminarFoto(id);
+            almacenamiento.eliminarFotoPerfil(id);
         }
-        String url = cloudinaryService.subirFotoPerfil(file, id);
+        String url = almacenamiento.subirFotoPerfil(file, id);
         u.setFotoPerfil(url);
         return toDTO(usuarioRepository.save(u));
     }
@@ -168,7 +168,7 @@ public class UsuarioService {
         controlAcceso.verificarMismoUsuario(id);
         Usuario u = getEntidadById(id);
         if (u.getFotoPerfil() != null) {
-            cloudinaryService.eliminarFoto(id);
+            almacenamiento.eliminarFotoPerfil(id);
             u.setFotoPerfil(null);
             usuarioRepository.save(u);
         }

@@ -1,5 +1,5 @@
 package com.edutrack.modules.documento.dto;
-// DTO de documento (respuesta): sin la solicitud anidada ni el publicId de Cloudinary
+// DTO de documento (respuesta): sin URL ni publicId; el archivo se obtiene en GET /api/documentos/{id}/archivo
 import com.edutrack.modules.documento.entity.Documento;
 import com.edutrack.modules.documento.entity.TipoDocumento;
 import lombok.Builder;
@@ -14,7 +14,6 @@ public class DocumentoDTO {
     private Long solicitudId;
     private TipoDocumento tipo;
     private String nombre;
-    private String url;
     private LocalDateTime fechaSubida;
 
     public static DocumentoDTO de(Documento d) {
@@ -23,7 +22,6 @@ public class DocumentoDTO {
                 .solicitudId(d.getSolicitud() != null ? d.getSolicitud().getId() : null)
                 .tipo(d.getTipo())
                 .nombre(d.getNombre())
-                .url(d.getUrl())
                 .fechaSubida(d.getFechaSubida())
                 .build();
     }

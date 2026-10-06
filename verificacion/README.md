@@ -14,6 +14,7 @@ Solo usan la librería estándar de Python 3.10+.
 | `dtos` | Campos que usa el frontend presentes y ningún dato sensible en las respuestas |
 | `supervisor` | Invitación, activación, asignación y desactivación de supervisores |
 | `admin` | Panel del administrador de institución, invitaciones, configuración y auditoría |
+| `archivos` | Documentos privados en Cloudinary: formato real, acceso por permisos y borrado efectivo. **Usa la cuenta de Cloudinary del `.env`** (sube un PDF mínimo y lo elimina) |
 
 ## Cómo ejecutarlas
 

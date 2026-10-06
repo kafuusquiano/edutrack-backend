@@ -1,10 +1,11 @@
 package com.edutrack.modules.documento.service;
 
-import com.cloudinary.Cloudinary;
-import com.edutrack.modules.documento.dto.DocumentoDTO;
-import com.cloudinary.utils.ObjectUtils;
 import com.edutrack.common.exception.BadRequestException;
 import com.edutrack.common.exception.ResourceNotFoundException;
+import com.edutrack.common.response.ArchivoDescargable;
+import com.edutrack.common.service.AlmacenamientoArchivos;
+import com.edutrack.common.service.AlmacenamientoArchivos.TipoArchivo;
+import com.edutrack.modules.documento.dto.DocumentoDTO;
 import com.edutrack.modules.documento.entity.Documento;
 import com.edutrack.modules.documento.entity.TipoDocumento;
 import com.edutrack.modules.documento.repository.DocumentoRepository;
@@ -15,9 +16,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.io.IOException;
 import java.util.List;
-import java.util.Map;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -25,11 +25,12 @@ import java.util.Map;
 public class DocumentoService {
 
     private static final long MAX_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
+    private static final Set<TipoArchivo> FORMATOS = Set.of(TipoArchivo.PDF, TipoArchivo.JPG, TipoArchivo.PNG);
 
-    private final DocumentoRepository documentoRepository;
-    private final SolicitudRepository solicitudRepository;
-    private final Cloudinary          cloudinary;
-    private final ControlAcceso       controlAcceso;
+    private final DocumentoRepository    documentoRepository;
+    private final SolicitudRepository    solicitudRepository;
+    private final AlmacenamientoArchivos almacenamiento;
+    private final ControlAcceso          controlAcceso;
 
     public List<DocumentoDTO> getBySolicitud(Long solicitudId) {
         controlAcceso.verificarLectura(solicitudRepository.findById(solicitudId)
@@ -37,16 +38,8 @@ public class DocumentoService {
         return documentoRepository.findBySolicitudId(solicitudId).stream().map(DocumentoDTO::de).toList();
     }
 
-    public DocumentoDTO subirDocumento(MultipartFile archivo,
-                                    Long solicitudId,
-                                    String tipoStr) {
-        if (archivo.isEmpty()) {
-            throw new BadRequestException("El archivo no puede estar vacío");
-        }
-        if (archivo.getSize() > MAX_SIZE_BYTES) {
-            throw new BadRequestException("El archivo no debe superar 10 MB");
-        }
-
+    /** Sube el documento como privado (sin URL pública), solo PDF/JPG/PNG de hasta 10 MB. */
+    public DocumentoDTO subirDocumento(MultipartFile archivo, Long solicitudId, String tipoStr) {
         var solicitud = solicitudRepository.findById(solicitudId)
                 .orElseThrow(() -> new ResourceNotFoundException("Solicitud no encontrada"));
         controlAcceso.verificarEstudianteDe(solicitud);
@@ -58,55 +51,51 @@ public class DocumentoService {
             throw new BadRequestException("Tipo de documento inválido: " + tipoStr);
         }
 
-        try {
-            Map uploadResult = cloudinary.uploader().upload(
-                    archivo.getBytes(),
-                    ObjectUtils.asMap(
-                            // Carpeta por institución: los archivos de cada cliente quedan separados
-                            "folder",        "edutrack/inst-" + solicitud.getInstitucionId() + "/documentos",
-                            "resource_type", "auto",
-                            "type",          "upload",
-                            "public_id",     "doc_" + solicitudId + "_" + System.currentTimeMillis()
-                    )
-            );
+        // Carpeta por institución: los archivos de cada cliente quedan separados
+        String publicId = "edutrack/inst-" + solicitud.getInstitucionId() + "/documentos/doc_"
+                + solicitudId + "_" + System.currentTimeMillis();
+        var guardado = almacenamiento.subirPrivado(archivo, publicId, FORMATOS, MAX_SIZE_BYTES);
 
-            String url      = (String) uploadResult.get("secure_url");
-            String publicId = (String) uploadResult.get("public_id");
+        Documento doc = Documento.builder()
+                .solicitud(solicitud)
+                .tipo(tipo)
+                .nombre(archivo.getOriginalFilename())
+                .publicId(guardado.publicId())
+                .formato(guardado.formato())
+                .privado(true)
+                .build();
+        return DocumentoDTO.de(documentoRepository.save(doc));
+    }
 
-            Documento doc = Documento.builder()
-                    .solicitud(solicitud)
-                    .tipo(tipo)
-                    .nombre(archivo.getOriginalFilename())
-                    .url(url)
-                    .publicId(publicId)
-                    .build();
-
-            return DocumentoDTO.de(documentoRepository.save(doc));
-
-        } catch (IOException e) {
-            log.error("Error al subir documento a Cloudinary: {}", e.getMessage());
-            throw new BadRequestException("Error al subir el archivo");
-        }
+    /** Contenido del documento para quien puede ver la solicitud (estudiante, su empresa, coordinación). */
+    public ArchivoDescargable descargar(Long id) {
+        Documento doc = getDocumento(id);
+        controlAcceso.verificarLectura(doc.getSolicitud());
+        var contenido = Boolean.TRUE.equals(doc.getPrivado())
+                ? almacenamiento.descargarPrivado(doc.getPublicId(), doc.getFormato())
+                : almacenamiento.descargarPublico(doc.getUrl(), doc.getFormato());
+        return new ArchivoDescargable(doc.getNombre(), contenido.bytes(), contenido.mime());
     }
 
     public void eliminarDocumento(Long id) {
-        Documento doc = documentoRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Documento no encontrado"));
+        Documento doc = getDocumento(id);
         controlAcceso.verificarEstudianteDe(doc.getSolicitud());
 
         if (doc.getPublicId() != null && !doc.getPublicId().isBlank()) {
-            try {
-                cloudinary.uploader().destroy(
-                        doc.getPublicId(),
-                        ObjectUtils.asMap("resource_type", "raw")
-                );
-                log.info("Documento eliminado de Cloudinary: {}", doc.getPublicId());
-            } catch (Exception e) {
-                log.warn("No se pudo eliminar de Cloudinary (se eliminará solo de BD): {}", e.getMessage());
+            if (Boolean.TRUE.equals(doc.getPrivado())) {
+                almacenamiento.eliminarPrivado(doc.getPublicId());
+            } else {
+                // Documento antiguo: se borra con su tipo de recurso real (antes siempre se usaba "raw" y fallaba)
+                almacenamiento.eliminarPublico(doc.getPublicId(),
+                        doc.getRecursoTipo() != null ? doc.getRecursoTipo() : "image");
             }
         }
-
         documentoRepository.delete(doc);
-        log.info("Documento {} eliminado de BD", id);
+        log.info("Documento {} eliminado", id);
+    }
+
+    private Documento getDocumento(Long id) {
+        return documentoRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Documento no encontrado"));
     }
 }

@@ -27,6 +27,12 @@ public class DocumentoController {
                 documentoService.getBySolicitud(solicitudId)));
     }
 
+    // Contenido del documento (privado): solo para quien puede ver la solicitud
+    @GetMapping("/{id}/archivo")
+    public ResponseEntity<byte[]> descargar(@PathVariable Long id) {
+        return documentoService.descargar(id).respuesta();
+    }
+
     @PreAuthorize("hasAuthority('DOCUMENTO_SUBIR')")
     @PostMapping(value = "/subir", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<ApiResponse<DocumentoDTO>> subir(

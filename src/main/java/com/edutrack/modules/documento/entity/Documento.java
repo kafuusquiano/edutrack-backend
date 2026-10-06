@@ -30,10 +30,18 @@ public class Documento extends TenantEntity {
     @Column(nullable = false)
     private String nombre;
 
-    @Column(nullable = false)
+    // Solo documentos antiguos (públicos); los privados no tienen URL y se sirven desde el backend
     private String url;
 
-    private String publicId; // ID de Cloudinary para eliminar
+    private String publicId; // ID de Cloudinary para descargar y eliminar
+
+    private String formato;      // pdf, jpg, png
+
+    private String recursoTipo;  // documentos antiguos: "image" o "raw" (necesario para borrarlos)
+
+    @Column(nullable = false)
+    @Builder.Default
+    private Boolean privado = false;
 
     @Column(updatable = false)
     private LocalDateTime fechaSubida;

@@ -31,7 +31,9 @@ public class AuditoriaAspect {
                     "execution(* com.edutrack.modules.*.controller.*Controller.registrar(..)) || " +
                     "execution(* com.edutrack.modules.*.controller.*Controller.invitar*(..)) || " +
                     "execution(* com.edutrack.modules.*.controller.*Controller.toggle*(..)) || " +
-                    "execution(* com.edutrack.modules.*.controller.*Controller.asignar*(..))")
+                    "execution(* com.edutrack.modules.*.controller.*Controller.asignar*(..)) || " +
+                    // Acceso a archivos con datos personales (documentos, CV): queda quién lo abrió
+                    "execution(* com.edutrack.modules.*.controller.*Controller.descargar*(..))")
     public void logAccion(JoinPoint jp) {
         try {
             Authentication auth = SecurityContextHolder.getContext().getAuthentication();

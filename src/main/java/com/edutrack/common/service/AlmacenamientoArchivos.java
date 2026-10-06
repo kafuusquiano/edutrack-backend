@@ -1,0 +1,206 @@
+package com.edutrack.common.service;
+// Único punto de acceso a Cloudinary: foto de perfil (pública) y archivos con datos personales (privados)
+import com.cloudinary.Cloudinary;
+import com.cloudinary.utils.ObjectUtils;
+import com.edutrack.common.exception.BadRequestException;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
+import java.util.Arrays;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+@Service
+@RequiredArgsConstructor
+@Slf4j
+public class AlmacenamientoArchivos {
+
+    /** Formatos aceptados, detectados por su contenido (firma de bytes), no por la extensión. */
+    public enum TipoArchivo {
+        PDF("pdf", "application/pdf", new byte[]{'%', 'P', 'D', 'F', '-'}),
+        JPG("jpg", "image/jpeg",      new byte[]{(byte) 0xFF, (byte) 0xD8, (byte) 0xFF}),
+        PNG("png", "image/png",       new byte[]{(byte) 0x89, 'P', 'N', 'G'}),
+        WEBP("webp", "image/webp",    new byte[]{'R', 'I', 'F', 'F'});
+
+        public final String extension;
+        public final String mime;
+        private final byte[] firma;
+
+        TipoArchivo(String extension, String mime, byte[] firma) {
+            this.extension = extension;
+            this.mime = mime;
+            this.firma = firma;
+        }
+
+        static TipoArchivo detectar(byte[] contenido) {
+            return Arrays.stream(values())
+                    .filter(t -> contenido.length >= t.firma.length
+                            && Arrays.equals(Arrays.copyOf(contenido, t.firma.length), t.firma))
+                    // RIFF también lo usan WAV/AVI: un WEBP lleva "WEBP" en los bytes 8-11
+                    .filter(t -> t != WEBP || (contenido.length >= 12
+                            && new String(contenido, 8, 4).equals("WEBP")))
+                    .findFirst().orElse(null);
+        }
+
+        public static TipoArchivo deExtension(String extension) {
+            return Arrays.stream(values()).filter(t -> t.extension.equalsIgnoreCase(extension))
+                    .findFirst().orElse(PDF);
+        }
+    }
+
+    /** Referencia a un archivo privado guardado en Cloudinary. */
+    public record ArchivoPrivado(String publicId, String formato) {}
+
+    /** Bytes de un archivo listos para enviar al navegador. */
+    public record Contenido(byte[] bytes, String mime) {}
+
+    // Todos los archivos (PDF e imágenes) se guardan como recurso "image" de Cloudinary
+    private static final String RECURSO = "image";
+    private static final String PRIVADO = "private";
+    private static final String CARPETA_FOTOS = "edutrack/perfiles/usuario_";
+
+    private final Cloudinary cloudinary;
+    private final HttpClient http = HttpClient.newBuilder()
+            .followRedirects(HttpClient.Redirect.NORMAL)
+            .connectTimeout(Duration.ofSeconds(10))
+            .build();
+
+    // ─── Archivos privados (documentos, CV) ──────────────────────────────────
+
+    /**
+     * Sube un archivo como PRIVADO: no tiene URL pública y solo el backend puede descargarlo.
+     * Valida tamaño y formato real del contenido.
+     */
+    public ArchivoPrivado subirPrivado(MultipartFile archivo, String publicId,
+                                       Set<TipoArchivo> permitidos, long maxBytes) {
+        TipoArchivo tipo = validar(archivo, permitidos, maxBytes);
+        try {
+            cloudinary.uploader().upload(archivo.getBytes(), ObjectUtils.asMap(
+                    "public_id",     publicId,
+                    "resource_type", RECURSO,
+                    "type",          PRIVADO,
+                    "overwrite",     true,
+                    "invalidate",    true));
+            log.info("Archivo privado subido: {}", publicId);
+            return new ArchivoPrivado(publicId, tipo.extension);
+        } catch (IOException e) {
+            log.error("Error subiendo archivo privado {}: {}", publicId, e.getMessage());
+            throw new BadRequestException("No se pudo subir el archivo");
+        }
+    }
+
+    /** Descarga un archivo privado con una URL firmada de corta duración (no sale del backend). */
+    public Contenido descargarPrivado(String publicId, String formato) {
+        try {
+            String firmada = cloudinary.privateDownload(publicId, formato, ObjectUtils.asMap(
+                    "resource_type", RECURSO,
+                    "type",          PRIVADO,
+                    "expires_at",    System.currentTimeMillis() / 1000 + 60));
+            return new Contenido(descargar(firmada), TipoArchivo.deExtension(formato).mime);
+        } catch (Exception e) {
+            log.error("Error descargando archivo privado {}: {}", publicId, e.getMessage());
+            throw new BadRequestException("No se pudo obtener el archivo");
+        }
+    }
+
+    /** Descarga un archivo antiguo subido con URL pública (documentos anteriores a los privados). */
+    public Contenido descargarPublico(String url, String formato) {
+        try {
+            return new Contenido(descargar(url), TipoArchivo.deExtension(formato).mime);
+        } catch (Exception e) {
+            log.error("Error descargando {}: {}", url, e.getMessage());
+            throw new BadRequestException("No se pudo obtener el archivo");
+        }
+    }
+
+    public void eliminarPrivado(String publicId) {
+        eliminar(publicId, RECURSO, PRIVADO);
+    }
+
+    /** Elimina un archivo antiguo público indicando su tipo de recurso real ("image" o "raw"). */
+    public void eliminarPublico(String publicId, String recursoTipo) {
+        eliminar(publicId, recursoTipo, "upload");
+    }
+
+    // ─── Foto de perfil (pública: se muestra como avatar) ────────────────────
+
+    public String subirFotoPerfil(MultipartFile file, Long usuarioId) {
+        validar(file, Set.of(TipoArchivo.JPG, TipoArchivo.PNG, TipoArchivo.WEBP), 2 * 1024 * 1024);
+        try {
+            Map<?, ?> result = cloudinary.uploader().upload(file.getBytes(), ObjectUtils.asMap(
+                    "public_id",     CARPETA_FOTOS + usuarioId,
+                    "overwrite",     true,
+                    "resource_type", RECURSO,
+                    "width",         300,
+                    "height",        300,
+                    "crop",          "fill",
+                    "gravity",       "face"));
+            String url = (String) result.get("secure_url");
+            log.info("Foto de perfil subida para usuario {}: {}", usuarioId, url);
+            return url;
+        } catch (IOException e) {
+            log.error("Error subiendo foto a Cloudinary: {}", e.getMessage());
+            throw new BadRequestException("No se pudo subir la imagen");
+        }
+    }
+
+    public void eliminarFotoPerfil(Long usuarioId) {
+        eliminar(CARPETA_FOTOS + usuarioId, RECURSO, "upload");
+    }
+
+    // ─── Internos ────────────────────────────────────────────────────────────
+
+    private TipoArchivo validar(MultipartFile archivo, Set<TipoArchivo> permitidos, long maxBytes) {
+        if (archivo == null || archivo.isEmpty()) {
+            throw new BadRequestException("El archivo está vacío");
+        }
+        if (archivo.getSize() > maxBytes) {
+            throw new BadRequestException("El archivo no debe superar " + (maxBytes / (1024 * 1024)) + " MB");
+        }
+        TipoArchivo tipo;
+        try {
+            tipo = TipoArchivo.detectar(archivo.getBytes());
+        } catch (IOException e) {
+            throw new BadRequestException("No se pudo leer el archivo");
+        }
+        if (tipo == null || !permitidos.contains(tipo)) {
+            String lista = permitidos.stream().map(t -> t.name()).sorted().collect(Collectors.joining(", "));
+            throw new BadRequestException("Formato no permitido. Solo se aceptan: " + lista);
+        }
+        return tipo;
+    }
+
+    private byte[] descargar(String url) throws IOException, InterruptedException {
+        HttpResponse<byte[]> resp = http.send(
+                HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(30)).build(),
+                HttpResponse.BodyHandlers.ofByteArray());
+        if (resp.statusCode() != 200) {
+            throw new IOException("Cloudinary respondió HTTP " + resp.statusCode());
+        }
+        return resp.body();
+    }
+
+    private void eliminar(String publicId, String recursoTipo, String tipo) {
+        try {
+            Map<?, ?> r = cloudinary.uploader().destroy(publicId, ObjectUtils.asMap(
+                    "resource_type", recursoTipo, "type", tipo, "invalidate", true));
+            // destroy no lanza error si no existe: hay que mirar el resultado
+            if ("ok".equals(r.get("result"))) {
+                log.info("Archivo eliminado de Cloudinary: {}", publicId);
+            } else {
+                log.warn("Cloudinary no eliminó {} ({}/{}): {}", publicId, recursoTipo, tipo, r.get("result"));
+            }
+        } catch (Exception e) {
+            log.warn("No se pudo eliminar {} de Cloudinary: {}", publicId, e.getMessage());
+        }
+    }
+}
