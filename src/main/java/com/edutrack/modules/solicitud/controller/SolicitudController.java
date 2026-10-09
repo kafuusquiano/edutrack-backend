@@ -1,6 +1,6 @@
 package com.edutrack.modules.solicitud.controller;
 // Endpoints del flujo de solicitud de prácticas
-import com.edutrack.common.response.ApiResponse;
+import com.edutrack.shared.response.ApiResponse;
 import com.edutrack.modules.solicitud.dto.AsignarSupervisorDTO;
 import org.springframework.security.access.prepost.PreAuthorize;
 import com.edutrack.modules.solicitud.dto.SolicitudDTO;

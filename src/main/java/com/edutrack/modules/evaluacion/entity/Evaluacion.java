@@ -1,7 +1,7 @@
 package com.edutrack.modules.evaluacion.entity;
 // Entidad Evaluacion (puntaje, comentario, tipo, solicitud)
 import com.edutrack.modules.solicitud.entity.Solicitud;
-import com.edutrack.common.tenant.TenantEntity;
+import com.edutrack.shared.tenant.TenantEntity;
 import jakarta.persistence.*;
 import lombok.*;
 

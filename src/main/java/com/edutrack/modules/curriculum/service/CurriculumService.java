@@ -1,20 +1,21 @@
 package com.edutrack.modules.curriculum.service;
 // CV del estudiante: subir, reemplazar, eliminar, visibilidad para empresas y acceso controlado
-import com.edutrack.common.exception.ResourceNotFoundException;
-import com.edutrack.common.exception.UnauthorizedException;
-import com.edutrack.common.response.ArchivoDescargable;
-import com.edutrack.common.service.AlmacenamientoArchivos;
-import com.edutrack.common.service.AlmacenamientoArchivos.TipoArchivo;
+import com.edutrack.shared.exception.ResourceNotFoundException;
+import org.springframework.transaction.annotation.Transactional;
+import com.edutrack.shared.exception.UnauthorizedException;
+import com.edutrack.shared.response.ArchivoDescargable;
+import com.edutrack.shared.service.AlmacenamientoArchivos;
+import com.edutrack.shared.service.AlmacenamientoArchivos.TipoArchivo;
 import com.edutrack.modules.curriculum.dto.CurriculumDTO;
 import com.edutrack.modules.curriculum.dto.TalentoDTO;
 import com.edutrack.modules.curriculum.entity.Curriculum;
 import com.edutrack.modules.curriculum.repository.CurriculumRepository;
-import com.edutrack.modules.notificacion.repository.NotificacionRepository;
+import com.edutrack.modules.notificacion.api.NotificacionApi;
 import com.edutrack.modules.notificacion.service.NotificacionService;
-import com.edutrack.modules.solicitud.repository.SolicitudRepository;
+import com.edutrack.modules.solicitud.api.SolicitudApi;
 import com.edutrack.modules.usuario.entity.Rol;
 import com.edutrack.modules.usuario.entity.Usuario;
-import com.edutrack.modules.usuario.repository.UsuarioRepository;
+import com.edutrack.modules.usuario.api.UsuarioApi;
 import com.edutrack.security.ControlAcceso;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -25,6 +26,9 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Set;
 
+// Cada operación es atómica: si un paso falla (p. ej. al emitir la constancia o notificar),
+// no quedan cambios a medias en la base de datos
+@Transactional
 @Service
 @RequiredArgsConstructor
 @Slf4j
@@ -33,9 +37,9 @@ public class CurriculumService {
     private static final long MAX_BYTES = 5 * 1024 * 1024; // 5 MB
 
     private final CurriculumRepository   curriculumRepository;
-    private final SolicitudRepository    solicitudRepository;
-    private final UsuarioRepository      usuarioRepository;
-    private final NotificacionRepository notificacionRepository;
+    private final SolicitudApi    solicitudApi;
+    private final UsuarioApi      usuarioApi;
+    private final NotificacionApi notificacionApi;
     private final NotificacionService    notificacionService;
     private final AlmacenamientoArchivos almacenamiento;
     private final ControlAcceso          controlAcceso;
@@ -90,9 +94,9 @@ public class CurriculumService {
             case COORDINADOR, ADMIN_INSTITUCION -> true;
             case EMPRESA -> Boolean.TRUE.equals(cv.getVisibleEmpresas())
                     || (u.getEmpresa() != null
-                        && solicitudRepository.existsByEstudianteIdAndEmpresaId(estudianteId, u.getEmpresa().getId()));
+                        && solicitudApi.existsByEstudianteIdAndEmpresaId(estudianteId, u.getEmpresa().getId()));
             case SUPERVISOR_EMPRESA -> Boolean.TRUE.equals(cv.getVisibleEmpresas())
-                    || solicitudRepository.existsByEstudianteIdAndSupervisorId(estudianteId, u.getId());
+                    || solicitudApi.existsByEstudianteIdAndSupervisorId(estudianteId, u.getId());
             case PLATAFORMA -> false;
         };
         if (!permitido) throw new UnauthorizedException("No tienes acceso a este CV");
@@ -132,7 +136,7 @@ public class CurriculumService {
     private void avisarVisita(Long estudianteId, Usuario visitante) {
         String empresa = visitante.getEmpresa() != null ? visitante.getEmpresa().getNombre() : visitante.getNombre();
         String mensaje = empresa + " vio tu CV";
-        if (!notificacionRepository.existsByUsuarioIdAndMensajeAndCreadoEnAfter(
+        if (!notificacionApi.existsByUsuarioIdAndMensajeAndCreadoEnAfter(
                 estudianteId, mensaje, LocalDateTime.now().minusHours(24))) {
             notificacionService.guardar(estudianteId, "Vieron tu CV", mensaje, "INFO");
         }

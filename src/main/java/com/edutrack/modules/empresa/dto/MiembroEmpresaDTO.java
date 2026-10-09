@@ -1,6 +1,6 @@
 package com.edutrack.modules.empresa.dto;
 // DTO de un usuario de la empresa (supervisor) para su gestión
-import com.edutrack.modules.auth.service.InvitacionService;
+import com.edutrack.modules.usuario.service.InvitacionService;
 import com.edutrack.modules.usuario.entity.Usuario;
 import lombok.Builder;
 import lombok.Data;

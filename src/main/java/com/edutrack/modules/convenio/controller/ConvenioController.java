@@ -1,6 +1,6 @@
 package com.edutrack.modules.convenio.controller;
 // Endpoints CRUD de convenios universidad-empresa
-import com.edutrack.common.response.ApiResponse;
+import com.edutrack.shared.response.ApiResponse;
 import org.springframework.security.access.prepost.PreAuthorize;
 import com.edutrack.modules.convenio.dto.ConvenioDTO;
 import com.edutrack.modules.convenio.dto.ConvenioRequestDTO;

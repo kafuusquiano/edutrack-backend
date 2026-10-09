@@ -1,12 +1,12 @@
 package com.edutrack.security;
 
 import com.edutrack.modules.usuario.entity.Rol;
+import com.edutrack.shared.response.RespuestaHttp;
 import com.edutrack.modules.usuario.entity.Usuario;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import org.springframework.http.MediaType;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 
@@ -42,10 +42,7 @@ public class FiltroPlataforma extends OncePerRequestFilter {
         if (auth != null && auth.getPrincipal() instanceof Usuario u && u.getRol() == Rol.PLATAFORMA) {
             String ruta = request.getRequestURI();
             if (PERMITIDAS.stream().noneMatch(ruta::startsWith)) {
-                response.setStatus(HttpServletResponse.SC_FORBIDDEN);
-                response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-                response.setCharacterEncoding("UTF-8");
-                response.getWriter().write("{\"success\":false,\"message\":\"La cuenta de plataforma solo administra instituciones\"}");
+                RespuestaHttp.error(response, HttpServletResponse.SC_FORBIDDEN, "La cuenta de plataforma solo administra instituciones");
                 return;
             }
         }

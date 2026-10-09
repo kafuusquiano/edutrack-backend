@@ -1,6 +1,6 @@
 package com.edutrack.modules.oferta.entity;
 
-import com.edutrack.common.tenant.TenantEntity;
+import com.edutrack.shared.tenant.TenantEntity;
 import com.edutrack.modules.convenio.entity.Convenio;
 import com.edutrack.modules.empresa.entity.Empresa;
 import com.edutrack.modules.usuario.entity.Usuario;

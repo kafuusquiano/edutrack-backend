@@ -1,15 +1,18 @@
 package com.edutrack.modules.notificacion.service;
 
-import com.edutrack.common.service.EmailService;
+import com.edutrack.shared.service.EmailService;
+import com.edutrack.shared.exception.UnauthorizedException;
+import com.edutrack.shared.exception.ResourceNotFoundException;
+import com.edutrack.modules.notificacion.dto.NotificacionDTO;
 import java.util.Map;
 import java.util.List;
 import java.util.Collection;
 import com.edutrack.modules.usuario.entity.Usuario;
-import com.edutrack.modules.comunicacion.realtime.EventosTiempoReal;
+import com.edutrack.shared.realtime.EventosTiempoReal;
 import com.edutrack.modules.notificacion.entity.Notificacion;
 import com.edutrack.modules.notificacion.repository.NotificacionRepository;
 import com.edutrack.modules.solicitud.entity.Solicitud;
-import com.edutrack.modules.usuario.repository.UsuarioRepository;
+import com.edutrack.modules.usuario.api.UsuarioApi;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -22,7 +25,7 @@ public class NotificacionService {
 
     private final EmailService           emailService;
     private final NotificacionRepository notificacionRepository;
-    private final UsuarioRepository      usuarioRepository;
+    private final UsuarioApi      usuarioApi;
     private final EventosTiempoReal      eventos;
 
     public void notificarCambioEstado(Solicitud solicitud) {
@@ -32,12 +35,14 @@ public class NotificacionService {
             String estado  = solicitud.getEstado().name();
             String empresa = solicitud.getEmpresa().getNombre();
 
-            emailService.enviarNotificacionSolicitud(email, nombre, estado, empresa);
+            emailService.enviarNotificacionSolicitud(email, nombre, estado, empresa, solicitud.getMotivoEstado());
 
+            // Estado en palabras ("en curso"), no el nombre interno ("EN_CURSO")
+            String estadoTexto = estado.replace('_', ' ').toLowerCase();
             guardar(
                 solicitud.getEstudiante().getId(),
                 "Solicitud actualizada",
-                "Tu solicitud en " + empresa + " cambió a estado: " + estado,
+                "Tu solicitud en " + empresa + " cambió a estado: " + estadoTexto,
                 "INFO"
             );
         } catch (Exception e) {
@@ -58,21 +63,54 @@ public class NotificacionService {
         }
     }
 
-    public void notificarConvenioVencimiento(String email, String nombreEmpresa,
-                                              String fechaVencimiento, Long usuarioId) {
+    /** Aviso de convenio por vencer o vencido, por correo y (si usuarioId no es null) en la campana. */
+    public void notificarConvenioVencimiento(String email, String nombreEmpresa, String institucion,
+                                              java.time.LocalDate fechaFin, boolean vencido, boolean paraEmpresa,
+                                              Long usuarioId) {
         try {
-            emailService.enviarAlertaConvenio(email, nombreEmpresa, fechaVencimiento);
+            emailService.enviarAlertaConvenio(email, nombreEmpresa, institucion, fechaFin, vencido, paraEmpresa);
 
             if (usuarioId != null) {
+                String fecha = fechaFin.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"));
                 guardar(usuarioId,
-                    "⚠️ Convenio por vencer",
-                    "El convenio con " + nombreEmpresa + " vence el " + fechaVencimiento,
+                    vencido ? "⚠️ Convenio vencido" : "⚠️ Convenio por vencer",
+                    "El convenio con " + nombreEmpresa + (vencido ? " venció el " : " vence el ") + fecha,
                     "ALERTA");
             }
         } catch (Exception e) {
             log.warn("No se pudo enviar alerta de vencimiento: {}", e.getMessage());
         }
     }
+
+    // ─── Bandeja del usuario actual ──────────────────────────────────────────
+
+    public List<NotificacionDTO> mias(String email) {
+        return notificacionRepository.findByUsuarioEmailOrderByCreadoEnDesc(email).stream().map(NotificacionDTO::de).toList();
+    }
+
+    public long noLeidas(String email) {
+        return notificacionRepository.countByUsuarioEmailAndLeidaFalse(email);
+    }
+
+    @Transactional
+    public void marcarLeida(Long id, String email) {
+        Notificacion n = notificacionRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Notificación no encontrada"));
+        if (!n.getUsuario().getEmail().equals(email)) {
+            throw new UnauthorizedException("Solo puedes marcar tus propias notificaciones");
+        }
+        n.setLeida(true);
+        notificacionRepository.save(n);
+    }
+
+    @Transactional
+    public void marcarTodasLeidas(String email) {
+        List<Notificacion> noLeidas = notificacionRepository.findByUsuarioEmailAndLeidaFalse(email);
+        noLeidas.forEach(n -> n.setLeida(true));
+        notificacionRepository.saveAll(noLeidas);
+    }
+
+    // ─── Creación (la usan los demás módulos) ────────────────────────────────
 
     @Transactional
     public void guardar(Long usuarioId, String titulo, String mensaje, String tipo) {
@@ -82,7 +120,7 @@ public class NotificacionService {
     /** @param enlace sección del frontend a la que lleva (p. ej. "avisos?aviso=3"); el frontend antepone la ruta del rol */
     @Transactional
     public void guardar(Long usuarioId, String titulo, String mensaje, String tipo, String enlace) {
-        usuarioRepository.findById(usuarioId).ifPresent(usuario -> guardarVarios(List.of(usuario), titulo, mensaje, tipo, enlace));
+        usuarioApi.findById(usuarioId).ifPresent(usuario -> guardarVarios(List.of(usuario), titulo, mensaje, tipo, enlace));
     }
 
     /** Como guardar, pero no repite si el usuario tiene una igual sin leer (p. ej. "Horas por revisar"). */

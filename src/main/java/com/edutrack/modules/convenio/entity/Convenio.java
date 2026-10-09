@@ -1,7 +1,7 @@
 package com.edutrack.modules.convenio.entity;
 
 import com.edutrack.modules.empresa.entity.Empresa;
-import com.edutrack.common.tenant.TenantEntity;
+import com.edutrack.shared.tenant.TenantEntity;
 import jakarta.persistence.*;
 import lombok.*;
 

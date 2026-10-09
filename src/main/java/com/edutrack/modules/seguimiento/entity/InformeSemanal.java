@@ -1,6 +1,6 @@
 package com.edutrack.modules.seguimiento.entity;
 
-import com.edutrack.common.tenant.TenantEntity;
+import com.edutrack.shared.tenant.TenantEntity;
 import com.edutrack.modules.solicitud.entity.Solicitud;
 import com.edutrack.modules.usuario.entity.Usuario;
 import jakarta.persistence.*;

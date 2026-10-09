@@ -1,12 +1,12 @@
 package com.edutrack.modules.reporte.service;
 // Lógica de agregación de datos y exportación Excel (Apache POI)
-import com.edutrack.modules.convenio.repository.ConvenioRepository;
-import com.edutrack.modules.horas.repository.RegistroHorasRepository;
+import com.edutrack.modules.convenio.api.ConvenioApi;
+import com.edutrack.modules.horas.api.RegistroHorasApi;
 import com.edutrack.modules.institucion.service.InstitucionService;
 import com.edutrack.modules.reporte.dto.ReporteDTO;
 import com.edutrack.modules.solicitud.entity.EstadoSolicitud;
 import com.edutrack.modules.solicitud.entity.Solicitud;
-import com.edutrack.modules.solicitud.repository.SolicitudRepository;
+import com.edutrack.modules.solicitud.api.SolicitudApi;
 import lombok.RequiredArgsConstructor;
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
@@ -23,23 +23,23 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class ReporteService {
 
-    private final SolicitudRepository    solicitudRepository;
-    private final ConvenioRepository     convenioRepository;
-    private final RegistroHorasRepository horasRepository;
+    private final SolicitudApi    solicitudApi;
+    private final ConvenioApi     convenioApi;
+    private final RegistroHorasApi horasApi;
     private final InstitucionService     institucionService;
     private final AnaliticaPracticas     analitica;
 
     public ReporteDTO getKPIs() {
-        List<Solicitud> todas = solicitudRepository.findAll();
+        List<Solicitud> todas = solicitudApi.findAll();
         return ReporteDTO.builder()
                 .total((long) todas.size())
-                .pendientes(solicitudRepository.countByEstado(EstadoSolicitud.PENDIENTE))
-                .aprobadas(solicitudRepository.countByEstado(EstadoSolicitud.APROBADA))
-                .enCurso(solicitudRepository.countByEstado(EstadoSolicitud.EN_CURSO))
-                .finalizadas(solicitudRepository.countByEstado(EstadoSolicitud.FINALIZADA))
-                .rechazadas(solicitudRepository.countByEstado(EstadoSolicitud.RECHAZADA))
-                .convenios((long) convenioRepository.findAll().size())
-                .porVencer((long) convenioRepository.findConveniosPorVencer(
+                .pendientes(solicitudApi.countByEstado(EstadoSolicitud.PENDIENTE))
+                .aprobadas(solicitudApi.countByEstado(EstadoSolicitud.APROBADA))
+                .enCurso(solicitudApi.countByEstado(EstadoSolicitud.EN_CURSO))
+                .finalizadas(solicitudApi.countByEstado(EstadoSolicitud.FINALIZADA))
+                .rechazadas(solicitudApi.countByEstado(EstadoSolicitud.RECHAZADA))
+                .convenios((long) convenioApi.findAll().size())
+                .porVencer((long) convenioApi.findConveniosPorVencer(
                         LocalDate.now(), LocalDate.now().plusDays(30)).size())
                 .build();
     }
@@ -58,7 +58,7 @@ public class ReporteService {
     }
 
     public byte[] exportarExcel() throws IOException {
-        List<Solicitud> solicitudes = solicitudRepository.findAll();
+        List<Solicitud> solicitudes = solicitudApi.findAll();
 
         try (Workbook workbook = new XSSFWorkbook()) {
             // ── Hoja 1: Solicitudes
@@ -78,7 +78,7 @@ public class ReporteService {
             int rowNum = 1;
             for (Solicitud s : solicitudes) {
                 Row row = sheet1.createRow(rowNum++);
-                Integer horas = horasRepository.sumHorasAprobadas(s.getId());
+                Integer horas = horasApi.sumHorasAprobadas(s.getId());
                 row.createCell(0).setCellValue(s.getId());
                 row.createCell(1).setCellValue(s.getEstudiante().getNombre());
                 row.createCell(2).setCellValue(s.getEstudiante().getCarrera() != null ? s.getEstudiante().getCarrera() : "—");

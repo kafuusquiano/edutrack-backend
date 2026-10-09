@@ -1,13 +1,13 @@
 package com.edutrack.modules.comunicacion.service;
 
-import com.edutrack.common.exception.ResourceNotFoundException;
-import com.edutrack.common.exception.UnauthorizedException;
+import com.edutrack.shared.exception.ResourceNotFoundException;
+import com.edutrack.shared.exception.UnauthorizedException;
 import com.edutrack.modules.comunicacion.entity.CanalConversacion;
 import com.edutrack.modules.solicitud.entity.EstadoSolicitud;
 import com.edutrack.modules.solicitud.entity.Solicitud;
 import com.edutrack.modules.usuario.entity.Rol;
 import com.edutrack.modules.usuario.entity.Usuario;
-import com.edutrack.modules.usuario.repository.UsuarioRepository;
+import com.edutrack.modules.usuario.api.UsuarioApi;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -34,7 +34,7 @@ public class ReglasConversacion {
     private static final Set<EstadoSolicitud> CON_EMPRESA = EnumSet.of(
             EstadoSolicitud.APROBADA, EstadoSolicitud.EN_CURSO, EstadoSolicitud.FINALIZADA, EstadoSolicitud.CANCELADA);
 
-    private final UsuarioRepository usuarioRepository;
+    private final UsuarioApi usuarioApi;
 
     public boolean disponible(Solicitud s, CanalConversacion canal) {
         return canal == CanalConversacion.COORDINACION || CON_EMPRESA.contains(s.getEstado());
@@ -78,10 +78,10 @@ public class ReglasConversacion {
         Map<Long, Usuario> lista = new LinkedHashMap<>();
         lista.put(s.getEstudiante().getId(), s.getEstudiante());
         List<Usuario> personal = switch (canal) {
-            case COORDINACION -> usuarioRepository.findByInstitucionIdAndRolInAndActivoTrue(
+            case COORDINACION -> usuarioApi.findByInstitucionIdAndRolInAndActivoTrue(
                     s.getInstitucionId(), List.of(Rol.COORDINADOR, Rol.ADMIN_INSTITUCION));
             case EMPRESA -> {
-                var empresa = usuarioRepository.findByEmpresaIdAndRol(s.getEmpresa().getId(), Rol.EMPRESA);
+                var empresa = usuarioApi.findByEmpresaIdAndRol(s.getEmpresa().getId(), Rol.EMPRESA);
                 yield s.getSupervisor() == null ? empresa
                         : java.util.stream.Stream.concat(empresa.stream(), java.util.stream.Stream.of(s.getSupervisor())).toList();
             }

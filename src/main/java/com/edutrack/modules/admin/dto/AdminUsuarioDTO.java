@@ -1,6 +1,6 @@
 package com.edutrack.modules.admin.dto;
 // DTO de una cuenta de la institución para el panel del administrador
-import com.edutrack.modules.auth.service.InvitacionService;
+import com.edutrack.modules.usuario.service.InvitacionService;
 import com.edutrack.modules.usuario.entity.Rol;
 import com.edutrack.modules.usuario.entity.Usuario;
 import lombok.Builder;

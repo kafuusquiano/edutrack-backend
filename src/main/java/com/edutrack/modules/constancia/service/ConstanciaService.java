@@ -1,23 +1,26 @@
 package com.edutrack.modules.constancia.service;
 // Constancia de prácticas: se emite al finalizar, se descarga en PDF y cualquiera puede verificarla con su código
-import com.edutrack.common.exception.BadRequestException;
-import com.edutrack.common.exception.ResourceNotFoundException;
-import com.edutrack.common.exception.UnauthorizedException;
-import com.edutrack.common.response.ArchivoDescargable;
+import com.edutrack.shared.exception.BadRequestException;
+import com.edutrack.shared.exception.ResourceNotFoundException;
+import com.edutrack.shared.exception.UnauthorizedException;
+import com.edutrack.shared.response.ArchivoDescargable;
 import com.edutrack.modules.constancia.dto.ConstanciaDTO;
 import com.edutrack.modules.constancia.entity.Constancia;
 import com.edutrack.modules.constancia.repository.ConstanciaRepository;
 import com.edutrack.modules.evaluacion.entity.Evaluacion;
 import com.edutrack.modules.evaluacion.entity.TipoEvaluacion;
-import com.edutrack.modules.evaluacion.repository.EvaluacionRepository;
-import com.edutrack.modules.horas.repository.RegistroHorasRepository;
+import com.edutrack.modules.evaluacion.api.EvaluacionApi;
+import com.edutrack.modules.horas.api.RegistroHorasApi;
 import com.edutrack.modules.institucion.service.InstitucionService;
 import com.edutrack.modules.notificacion.service.NotificacionService;
 import com.edutrack.modules.solicitud.entity.EstadoSolicitud;
 import com.edutrack.modules.solicitud.entity.Solicitud;
-import com.edutrack.modules.solicitud.repository.SolicitudRepository;
+import com.edutrack.modules.solicitud.api.SolicitudApi;
 import com.edutrack.modules.usuario.entity.Usuario;
 import com.edutrack.security.ControlAcceso;
+import com.edutrack.modules.evaluacion.evento.EvaluacionEmpresaRegistrada;
+import com.edutrack.modules.solicitud.evento.PracticaFinalizada;
+import org.springframework.context.event.EventListener;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -40,9 +43,9 @@ public class ConstanciaService {
     private static final SecureRandom AZAR = new SecureRandom();
 
     private final ConstanciaRepository    constanciaRepository;
-    private final SolicitudRepository     solicitudRepository;
-    private final RegistroHorasRepository horasRepository;
-    private final EvaluacionRepository    evaluacionRepository;
+    private final SolicitudApi     solicitudApi;
+    private final RegistroHorasApi horasApi;
+    private final EvaluacionApi    evaluacionApi;
     private final InstitucionService      institucionService;
     private final NotificacionService     notificacionService;
     private final GeneradorConstanciaPdf  generadorPdf;
@@ -68,7 +71,7 @@ public class ConstanciaService {
                     .supervisorNombre(s.getSupervisor() != null ? s.getSupervisor().getNombre() : null)
                     .fechaInicio(s.getFechaInicio())
                     .fechaFin(s.getFechaFin())
-                    .horasAprobadas(horasRepository.sumHorasAprobadas(s.getId()))
+                    .horasAprobadas(horasApi.sumHorasAprobadas(s.getId()))
                     .promedioEvaluacion(promedioEmpresa(s.getId()))
                     .build());
             notificacionService.guardar(s.getEstudiante().getId(), "Tu constancia de prácticas está lista",
@@ -77,6 +80,19 @@ public class ConstanciaService {
             log.info("Constancia emitida para la práctica {}", s.getId());
             return c;
         });
+    }
+
+    // Oyentes síncronos: corren en la transacción de quien publica (solicitud / evaluacion)
+    @EventListener
+    @Transactional
+    public void alFinalizarPractica(PracticaFinalizada evento) {
+        emitir(evento.solicitud());
+    }
+
+    @EventListener
+    @Transactional
+    public void alEvaluarLaEmpresa(EvaluacionEmpresaRegistrada evento) {
+        actualizarEvaluacion(evento.solicitudId());
     }
 
     /** La evaluación de la empresa suele llegar después de finalizar: se incorpora a la constancia. */
@@ -132,7 +148,7 @@ public class ConstanciaService {
     }
 
     private Constancia deSolicitud(Long solicitudId) {
-        Solicitud s = solicitudRepository.findById(solicitudId)
+        Solicitud s = solicitudApi.findById(solicitudId)
                 .orElseThrow(() -> new ResourceNotFoundException("Práctica no encontrada"));
         controlAcceso.verificarLectura(s);
         if (s.getEstado() != EstadoSolicitud.FINALIZADA) {
@@ -142,7 +158,7 @@ public class ConstanciaService {
     }
 
     private BigDecimal promedioEmpresa(Long solicitudId) {
-        return evaluacionRepository.findBySolicitudIdAndTipo(solicitudId, TipoEvaluacion.EMPRESA_A_ESTUDIANTE)
+        return evaluacionApi.findBySolicitudIdAndTipo(solicitudId, TipoEvaluacion.EMPRESA_A_ESTUDIANTE)
                 .map(Evaluacion::getPuntajePromedio)
                 .map(p -> BigDecimal.valueOf(p).setScale(2, RoundingMode.HALF_UP))
                 .orElse(null);

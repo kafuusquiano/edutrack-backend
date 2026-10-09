@@ -1,8 +1,8 @@
 package com.edutrack.modules.seguimiento.service;
 // Plan de prácticas (aprobado por la coordinación) y bitácora semanal (revisada por el supervisor)
-import com.edutrack.common.exception.BadRequestException;
-import com.edutrack.common.exception.ResourceNotFoundException;
-import com.edutrack.common.exception.UnauthorizedException;
+import com.edutrack.shared.exception.BadRequestException;
+import com.edutrack.shared.exception.ResourceNotFoundException;
+import com.edutrack.shared.exception.UnauthorizedException;
 import com.edutrack.modules.horas.service.RegistroHorasService;
 import com.edutrack.modules.notificacion.service.NotificacionService;
 import com.edutrack.modules.seguimiento.dto.*;
@@ -12,10 +12,10 @@ import com.edutrack.modules.seguimiento.repository.InformeSemanalRepository;
 import com.edutrack.modules.seguimiento.repository.PlanPracticaRepository;
 import com.edutrack.modules.solicitud.entity.EstadoSolicitud;
 import com.edutrack.modules.solicitud.entity.Solicitud;
-import com.edutrack.modules.solicitud.repository.SolicitudRepository;
+import com.edutrack.modules.solicitud.api.SolicitudApi;
 import com.edutrack.modules.usuario.entity.Rol;
 import com.edutrack.modules.usuario.entity.Usuario;
-import com.edutrack.modules.usuario.repository.UsuarioRepository;
+import com.edutrack.modules.usuario.api.UsuarioApi;
 import com.edutrack.security.ControlAcceso;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -37,8 +37,8 @@ public class SeguimientoService {
 
     private final PlanPracticaRepository   planRepository;
     private final InformeSemanalRepository informeRepository;
-    private final SolicitudRepository      solicitudRepository;
-    private final UsuarioRepository        usuarioRepository;
+    private final SolicitudApi      solicitudApi;
+    private final UsuarioApi        usuarioApi;
     private final RegistroHorasService     horasService;
     private final NotificacionService      notificacionService;
     private final ControlAcceso            controlAcceso;
@@ -210,9 +210,9 @@ public class SeguimientoService {
     public List<InformeSemanalDTO> informesPorRevisar() {
         Usuario yo = controlAcceso.actual();
         List<Solicitud> practicas = switch (yo.getRol()) {
-            case EMPRESA -> yo.getEmpresa() == null ? List.of() : solicitudRepository.findByEmpresaId(yo.getEmpresa().getId());
-            case SUPERVISOR_EMPRESA -> solicitudRepository.findBySupervisorId(yo.getId());
-            case COORDINADOR, ADMIN_INSTITUCION -> solicitudRepository.findAll();
+            case EMPRESA -> yo.getEmpresa() == null ? List.of() : solicitudApi.findByEmpresaId(yo.getEmpresa().getId());
+            case SUPERVISOR_EMPRESA -> solicitudApi.findBySupervisorId(yo.getId());
+            case COORDINADOR, ADMIN_INSTITUCION -> solicitudApi.findAll();
             case ESTUDIANTE, PLATAFORMA -> throw new UnauthorizedException("Solo para quien revisa");
         };
         if (practicas.isEmpty()) return List.of();
@@ -254,12 +254,12 @@ public class SeguimientoService {
     }
 
     private List<Usuario> coordinacion(Solicitud s) {
-        return usuarioRepository.findByInstitucionIdAndRolInAndActivoTrue(s.getInstitucionId(),
+        return usuarioApi.findByInstitucionIdAndRolInAndActivoTrue(s.getInstitucionId(),
                 List.of(Rol.COORDINADOR, Rol.ADMIN_INSTITUCION));
     }
 
     private Solicitud solicitud(Long id) {
-        return solicitudRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Práctica no encontrada"));
+        return solicitudApi.findById(id).orElseThrow(() -> new ResourceNotFoundException("Práctica no encontrada"));
     }
 
     private InformeSemanal informe(Long id) {

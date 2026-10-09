@@ -1,7 +1,7 @@
 package com.edutrack.modules.notificacion.entity;
 
 import com.edutrack.modules.usuario.entity.Usuario;
-import com.edutrack.common.tenant.TenantEntity;
+import com.edutrack.shared.tenant.TenantEntity;
 import jakarta.persistence.*;
 import lombok.*;
 

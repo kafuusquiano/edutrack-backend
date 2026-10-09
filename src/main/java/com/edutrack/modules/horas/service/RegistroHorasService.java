@@ -1,8 +1,8 @@
 package com.edutrack.modules.horas.service;
 // Registro de horas del estudiante y su validación por la empresa, el supervisor o la coordinación
-import com.edutrack.common.exception.BadRequestException;
-import com.edutrack.common.exception.ResourceNotFoundException;
-import com.edutrack.common.exception.UnauthorizedException;
+import com.edutrack.shared.exception.BadRequestException;
+import com.edutrack.shared.exception.ResourceNotFoundException;
+import com.edutrack.shared.exception.UnauthorizedException;
 import com.edutrack.modules.horas.dto.RegistroHorasDTO;
 import com.edutrack.modules.horas.dto.RegistroHorasResponseDTO;
 import com.edutrack.modules.horas.dto.RevisionHorasDTO;
@@ -13,10 +13,10 @@ import com.edutrack.modules.institucion.service.InstitucionService;
 import com.edutrack.modules.notificacion.service.NotificacionService;
 import com.edutrack.modules.solicitud.entity.EstadoSolicitud;
 import com.edutrack.modules.solicitud.entity.Solicitud;
-import com.edutrack.modules.solicitud.repository.SolicitudRepository;
+import com.edutrack.modules.solicitud.api.SolicitudApi;
 import com.edutrack.modules.usuario.entity.Rol;
 import com.edutrack.modules.usuario.entity.Usuario;
-import com.edutrack.modules.usuario.repository.UsuarioRepository;
+import com.edutrack.modules.usuario.api.UsuarioApi;
 import com.edutrack.security.ControlAcceso;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -38,8 +38,8 @@ public class RegistroHorasService {
     private static final Set<EstadoSolicitud> ACTIVAS = EnumSet.of(EstadoSolicitud.APROBADA, EstadoSolicitud.EN_CURSO);
 
     private final RegistroHorasRepository horasRepository;
-    private final SolicitudRepository     solicitudRepository;
-    private final UsuarioRepository       usuarioRepository;
+    private final SolicitudApi     solicitudApi;
+    private final UsuarioApi       usuarioApi;
     private final NotificacionService     notificacionService;
     private final InstitucionService      institucionService;
     private final ControlAcceso           controlAcceso;
@@ -206,9 +206,9 @@ public class RegistroHorasService {
 
     private List<Solicitud> practicasQueReviso(Usuario u) {
         return switch (u.getRol()) {
-            case COORDINADOR, ADMIN_INSTITUCION -> solicitudRepository.findAll();
-            case EMPRESA -> u.getEmpresa() == null ? List.of() : solicitudRepository.findByEmpresaId(u.getEmpresa().getId());
-            case SUPERVISOR_EMPRESA -> solicitudRepository.findBySupervisorId(u.getId());
+            case COORDINADOR, ADMIN_INSTITUCION -> solicitudApi.findAll();
+            case EMPRESA -> u.getEmpresa() == null ? List.of() : solicitudApi.findByEmpresaId(u.getEmpresa().getId());
+            case SUPERVISOR_EMPRESA -> solicitudApi.findBySupervisorId(u.getId());
             case ESTUDIANTE, PLATAFORMA -> throw new UnauthorizedException("Solo la empresa, el supervisor o la coordinación revisan horas");
         };
     }
@@ -216,7 +216,7 @@ public class RegistroHorasService {
     /** Quienes revisan en primer lugar: el supervisor asignado o, si no hay, los administradores de la empresa. */
     public List<Usuario> revisoresDe(Solicitud s) {
         if (s.getSupervisor() != null && Boolean.TRUE.equals(s.getSupervisor().getActivo())) return List.of(s.getSupervisor());
-        return usuarioRepository.findByEmpresaIdAndRol(s.getEmpresa().getId(), Rol.EMPRESA).stream()
+        return usuarioApi.findByEmpresaIdAndRol(s.getEmpresa().getId(), Rol.EMPRESA).stream()
                 .filter(u -> Boolean.TRUE.equals(u.getActivo())).toList();
     }
 
@@ -261,7 +261,7 @@ public class RegistroHorasService {
     }
 
     private Solicitud getSolicitud(Long solicitudId) {
-        return solicitudRepository.findById(solicitudId)
+        return solicitudApi.findById(solicitudId)
                 .orElseThrow(() -> new ResourceNotFoundException("Solicitud no encontrada"));
     }
 

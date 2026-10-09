@@ -1,6 +1,6 @@
 package com.edutrack.modules.evaluacion.controller;
 // Endpoints para registrar evaluaciones bidireccionales
-import com.edutrack.common.response.ApiResponse;
+import com.edutrack.shared.response.ApiResponse;
 import com.edutrack.modules.evaluacion.dto.EvaluacionResponseDTO;
 import org.springframework.security.access.prepost.PreAuthorize;
 import com.edutrack.modules.evaluacion.dto.EvaluacionDTO;

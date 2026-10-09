@@ -1,6 +1,6 @@
 package com.edutrack.security;
 
-import com.edutrack.common.exception.DemasiadasSolicitudesException;
+import com.edutrack.shared.exception.DemasiadasSolicitudesException;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 

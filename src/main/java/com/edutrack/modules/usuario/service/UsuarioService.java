@@ -1,12 +1,12 @@
 package com.edutrack.modules.usuario.service;
 
-import com.edutrack.common.exception.BadRequestException;
+import com.edutrack.shared.exception.BadRequestException;
 import java.time.Duration;
 import com.edutrack.security.jwt.JwtUtils;
 import com.edutrack.security.LimitadorIntentos;
 import com.edutrack.security.VerificadorCodigos;
-import com.edutrack.common.exception.ResourceNotFoundException;
-import com.edutrack.common.service.EmailService;
+import com.edutrack.shared.exception.ResourceNotFoundException;
+import com.edutrack.shared.service.EmailService;
 import com.edutrack.modules.usuario.dto.UsuarioDTO;
 import com.edutrack.modules.usuario.dto.UsuarioRequestDTO;
 import com.edutrack.modules.usuario.entity.CodigoVerificacion;
@@ -14,7 +14,7 @@ import com.edutrack.modules.usuario.entity.Rol;
 import com.edutrack.modules.usuario.entity.Usuario;
 import com.edutrack.modules.usuario.repository.CodigoVerificacionRepository;
 import com.edutrack.modules.usuario.repository.UsuarioRepository;
-import com.edutrack.common.service.AlmacenamientoArchivos;
+import com.edutrack.shared.service.AlmacenamientoArchivos;
 import com.edutrack.security.ControlAcceso;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

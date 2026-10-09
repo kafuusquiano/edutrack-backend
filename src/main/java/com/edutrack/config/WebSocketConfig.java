@@ -1,6 +1,6 @@
 package com.edutrack.config;
 
-import com.edutrack.modules.comunicacion.realtime.AutenticacionWebSocket;
+import com.edutrack.security.websocket.AutenticacionWebSocket;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;

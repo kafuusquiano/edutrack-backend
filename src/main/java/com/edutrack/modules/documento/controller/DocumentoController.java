@@ -1,6 +1,6 @@
 package com.edutrack.modules.documento.controller;
 // Endpoints para subir y listar documentos
-import com.edutrack.common.response.ApiResponse;
+import com.edutrack.shared.response.ApiResponse;
 import com.edutrack.modules.documento.dto.DocumentoDTO;
 import org.springframework.security.access.prepost.PreAuthorize;
 import com.edutrack.modules.documento.entity.Documento;

@@ -216,7 +216,7 @@ def crear_institucion_prueba(email, nombre, rol):
 # ── Foto y restauración de la BD ──────────────────────────────────────────────
 # Los textos se guardan y restauran en HEX: así nunca pasan por la codificación de la consola.
 
-TABLAS_NUEVAS = ["ofertas_practica", "constancias", "informes_semanales", "planes_practica", "adjuntos", "conversacion_lecturas", "mensajes", "conversaciones", "aviso_destinatarios", "avisos",
+TABLAS_NUEVAS = ["incidencias", "ofertas_practica", "constancias", "informes_semanales", "planes_practica", "adjuntos", "conversacion_lecturas", "mensajes", "conversaciones", "aviso_destinatarios", "avisos",
                  "notificaciones", "log_auditoria", "codigos_verificacion", "registro_horas",
                  "documentos", "evaluaciones", "asistente_config", "curriculums", "mensajes_contacto", "solicitudes", "convenios",
                  "empresas", "usuarios", "instituciones"]
@@ -241,6 +241,7 @@ def restaurar(f):
     m = f["max"]
     s = [
         # Primero lo que referencia a filas nuevas
+        f"DELETE FROM incidencias WHERE id > {m['incidencias']}",
         # Seguimiento y constancias (V10)
         f"DELETE FROM constancias WHERE id > {m['constancias']}",
         f"DELETE FROM informes_semanales WHERE id > {m['informes_semanales']}",

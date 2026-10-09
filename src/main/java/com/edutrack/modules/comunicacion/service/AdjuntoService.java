@@ -1,11 +1,11 @@
 package com.edutrack.modules.comunicacion.service;
 // Archivos adjuntos de avisos y mensajes: privados en Cloudinary y servidos por el backend
-import com.edutrack.common.exception.BadRequestException;
-import com.edutrack.common.exception.ResourceNotFoundException;
-import com.edutrack.common.exception.UnauthorizedException;
-import com.edutrack.common.response.ArchivoDescargable;
-import com.edutrack.common.service.AlmacenamientoArchivos;
-import com.edutrack.common.service.AlmacenamientoArchivos.TipoArchivo;
+import com.edutrack.shared.exception.BadRequestException;
+import com.edutrack.shared.exception.ResourceNotFoundException;
+import com.edutrack.shared.exception.UnauthorizedException;
+import com.edutrack.shared.response.ArchivoDescargable;
+import com.edutrack.shared.service.AlmacenamientoArchivos;
+import com.edutrack.shared.service.AlmacenamientoArchivos.TipoArchivo;
 import com.edutrack.modules.comunicacion.entity.Adjunto;
 import com.edutrack.modules.comunicacion.entity.Aviso;
 import com.edutrack.modules.comunicacion.entity.Mensaje;

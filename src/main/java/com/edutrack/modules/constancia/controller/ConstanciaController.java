@@ -1,7 +1,7 @@
 package com.edutrack.modules.constancia.controller;
 // Constancia de prácticas: datos y PDF (con sesión) y verificación pública por código (sin sesión)
-import com.edutrack.common.response.ApiResponse;
-import com.edutrack.common.util.IpCliente;
+import com.edutrack.shared.response.ApiResponse;
+import com.edutrack.shared.util.IpCliente;
 import com.edutrack.modules.constancia.dto.ConstanciaDTO;
 import com.edutrack.modules.constancia.service.ConstanciaService;
 import com.edutrack.security.LimitadorIntentos;

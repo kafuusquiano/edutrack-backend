@@ -1,6 +1,6 @@
 package com.edutrack.security;
 
-import com.edutrack.modules.usuario.repository.CodigoVerificacionRepository;
+import com.edutrack.modules.usuario.api.CodigoVerificacionApi;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
@@ -14,15 +14,15 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class RegistroFallosCodigo {
 
-    private final CodigoVerificacionRepository codigoRepo;
+    private final CodigoVerificacionApi codigoApi;
 
     /** Devuelve los intentos que quedan; al agotarse, el código queda invalidado. */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public int registrar(Long codigoId, int maximo) {
-        return codigoRepo.findById(codigoId).map(cv -> {
+        return codigoApi.findById(codigoId).map(cv -> {
             cv.setIntentos(cv.getIntentos() + 1);
             if (cv.getIntentos() >= maximo) cv.setUsado(true);
-            codigoRepo.save(cv);
+            codigoApi.save(cv);
             return Math.max(0, maximo - cv.getIntentos());
         }).orElse(0);
     }

@@ -1,20 +1,22 @@
 package com.edutrack.modules.solicitud.service;
 
-import com.edutrack.common.exception.BadRequestException;
+import com.edutrack.shared.exception.BadRequestException;
+import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import com.edutrack.modules.convenio.entity.Convenio;
 import com.edutrack.modules.oferta.entity.OfertaPractica;
 import com.edutrack.modules.convenio.entity.EstadoConvenio;
-import com.edutrack.modules.constancia.service.ConstanciaService;
-import com.edutrack.modules.curriculum.repository.CurriculumRepository;
-import com.edutrack.common.exception.ResourceNotFoundException;
-import com.edutrack.common.exception.UnauthorizedException;
-import com.edutrack.modules.convenio.repository.ConvenioRepository;
-import com.edutrack.modules.empresa.repository.EmpresaRepository;
+import com.edutrack.modules.solicitud.evento.PracticaFinalizada;
+import org.springframework.context.ApplicationEventPublisher;
+import com.edutrack.modules.solicitud.spi.ConsultaCurriculum;
+import com.edutrack.shared.exception.ResourceNotFoundException;
+import com.edutrack.shared.exception.UnauthorizedException;
+import com.edutrack.modules.convenio.api.ConvenioApi;
+import com.edutrack.modules.empresa.api.EmpresaApi;
 import com.edutrack.modules.evaluacion.entity.Evaluacion;
 import com.edutrack.modules.evaluacion.entity.TipoEvaluacion;
-import com.edutrack.modules.evaluacion.repository.EvaluacionRepository;
-import com.edutrack.modules.horas.repository.RegistroHorasRepository;
+import com.edutrack.modules.solicitud.spi.ConsultaEvaluaciones;
+import com.edutrack.modules.solicitud.spi.ConsultaHorasAprobadas;
 import com.edutrack.modules.institucion.service.InstitucionService;
 import com.edutrack.modules.notificacion.service.NotificacionService;
 import com.edutrack.modules.solicitud.dto.SolicitudDTO;
@@ -25,7 +27,7 @@ import com.edutrack.modules.solicitud.repository.SolicitudRepository;
 import com.edutrack.modules.usuario.entity.Rol;
 import com.edutrack.modules.usuario.entity.Usuario;
 import com.edutrack.security.ControlAcceso;
-import com.edutrack.modules.usuario.repository.UsuarioRepository;
+import com.edutrack.modules.usuario.api.UsuarioApi;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -33,21 +35,24 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+// Cada operación es atómica: si un paso falla (p. ej. al emitir la constancia o notificar),
+// no quedan cambios a medias en la base de datos
+@Transactional
 @Service
 @RequiredArgsConstructor
 public class SolicitudService {
 
     private final SolicitudRepository solicitudRepository;
-    private final UsuarioRepository usuarioRepository;
-    private final EmpresaRepository empresaRepository;
-    private final ConvenioRepository convenioRepository;
+    private final UsuarioApi usuarioApi;
+    private final EmpresaApi empresaApi;
+    private final ConvenioApi convenioApi;
     private final NotificacionService notificacionService;
-    private final RegistroHorasRepository registroHorasRepository;
+    private final ConsultaHorasAprobadas registroHorasApi;
     private final InstitucionService institucionService;
     private final ControlAcceso controlAcceso;
-    private final EvaluacionRepository evaluacionRepository;
-    private final CurriculumRepository curriculumRepository;
-    private final ConstanciaService constanciaService;
+    private final ConsultaEvaluaciones evaluacionApi;
+    private final ConsultaCurriculum curriculumApi;
+    private final ApplicationEventPublisher eventos;
 
     private static final java.util.Set<EstadoSolicitud> ACTIVAS = java.util.EnumSet.of(
             EstadoSolicitud.APROBADA, EstadoSolicitud.EN_CURSO);
@@ -63,7 +68,7 @@ public class SolicitudService {
 
     /** Según el rol: estudiante = las suyas, empresa = las de su empresa, supervisor = las asignadas. */
     public List<SolicitudDTO> getMisSolicitudes(String email) {
-        Usuario u = usuarioRepository.findByEmail(email)
+        Usuario u = usuarioApi.findByEmail(email)
                 .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado"));
         return switch (u.getRol()) {
             case ESTUDIANTE  -> solicitudRepository.findByEstudianteId(u.getId())
@@ -77,7 +82,7 @@ public class SolicitudService {
     }
 
     public List<SolicitudDTO> getByEmpresa(String email) {
-        Usuario u = usuarioRepository.findByEmail(email)
+        Usuario u = usuarioApi.findByEmail(email)
                 .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado"));
         if (u.getEmpresa() == null) {
             throw new ResourceNotFoundException("Empresa no encontrada");
@@ -87,9 +92,9 @@ public class SolicitudService {
     }
 
     public SolicitudDTO create(SolicitudRequestDTO dto, String email) {
-        Usuario estudiante = usuarioRepository.findByEmail(email)
+        Usuario estudiante = usuarioApi.findByEmail(email)
                 .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado"));
-        var convenio = convenioRepository.findById(dto.getConvenioId())
+        var convenio = convenioApi.findById(dto.getConvenioId())
                 .orElseThrow(() -> new ResourceNotFoundException("Convenio no encontrado"));
         return toDTO(postular(estudiante, convenio, dto.getFechaInicio(), dto.getFechaFin(), dto.getDescripcion(), null));
     }
@@ -205,7 +210,7 @@ public class SolicitudService {
         // Solo se FINALIZA con las horas requeridas de la institución
         if (nuevoEstado == EstadoSolicitud.FINALIZADA) {
             int horasRequeridas  = institucionService.getHorasRequeridas(solicitud.getInstitucionId());
-            int horasRegistradas = registroHorasRepository.sumHorasAprobadas(solicitud.getId());
+            int horasRegistradas = registroHorasApi.sumHorasAprobadas(solicitud.getId());
             if (horasRegistradas < horasRequeridas) {
                 throw new BadRequestException(
                         "No se puede finalizar la práctica: el estudiante tiene "
@@ -219,12 +224,13 @@ public class SolicitudService {
         notificacionService.notificarCambioEstado(saved);
         if (nuevoEstado == EstadoSolicitud.APROBADA) {
             // La empresa debe confirmar el inicio: se le avisa
-            usuarioRepository.findByEmpresaIdAndRol(saved.getEmpresa().getId(), Rol.EMPRESA).forEach(adminEmpresa ->
+            usuarioApi.findByEmpresaIdAndRol(saved.getEmpresa().getId(), Rol.EMPRESA).forEach(adminEmpresa ->
                     notificacionService.guardar(adminEmpresa.getId(), "Practicante aprobado",
                             "La coordinación aprobó la práctica de " + saved.getEstudiante().getNombre()
                                     + ". Confirma su inicio cuando empiece.", "INFO", "practicas?solicitud=" + saved.getId()));
         }
-        if (nuevoEstado == EstadoSolicitud.FINALIZADA) constanciaService.emitir(saved);
+        // constancia la emite al escuchar el evento (síncrono, misma transacción)
+        if (nuevoEstado == EstadoSolicitud.FINALIZADA) eventos.publishEvent(new PracticaFinalizada(saved));
         if (nuevoEstado == EstadoSolicitud.EN_CURSO) cerrarOtrasPostulaciones(saved);
         return toDTO(saved);
     }
@@ -240,7 +246,7 @@ public class SolicitudService {
 
         Usuario supervisor = null;
         if (supervisorId != null) {
-            supervisor = usuarioRepository.findById(supervisorId)
+            supervisor = usuarioApi.findById(supervisorId)
                     .orElseThrow(() -> new ResourceNotFoundException("Supervisor no encontrado"));
             boolean valido = supervisor.getRol() == Rol.SUPERVISOR_EMPRESA
                     && Boolean.TRUE.equals(supervisor.getActivo())
@@ -266,7 +272,7 @@ public class SolicitudService {
     }
 
     private void notificarCoordinacion(Solicitud s, String titulo, String mensaje) {
-        usuarioRepository.findByInstitucionIdAndRolInAndActivoTrue(s.getInstitucionId(),
+        usuarioApi.findByInstitucionIdAndRolInAndActivoTrue(s.getInstitucionId(),
                         List.of(Rol.COORDINADOR, Rol.ADMIN_INSTITUCION))
                 .forEach(u -> notificacionService.guardar(u.getId(), titulo, mensaje, "INFO", "practicas?solicitud=" + s.getId()));
     }
@@ -282,7 +288,7 @@ public class SolicitudService {
             case null, default -> null;
         };
         if (propia != null && s.getEstado() == EstadoSolicitud.FINALIZADA) {
-            var evaluacion = evaluacionRepository.findBySolicitudIdAndTipo(s.getId(), propia);
+            var evaluacion = evaluacionApi.findBySolicitudIdAndTipo(s.getId(), propia);
             evaluada = evaluacion.isPresent();
             puntajePromedio = evaluacion.map(Evaluacion::getPuntajePromedio).orElse(null);
         }
@@ -303,7 +309,7 @@ public class SolicitudService {
                         .nombre(s.getEstudiante().getNombre())
                         .email(s.getEstudiante().getEmail())
                         .carrera(s.getEstudiante().getCarrera())
-                        .tieneCv(curriculumRepository.existsByUsuarioId(s.getEstudiante().getId()))
+                        .tieneCv(curriculumApi.existsByUsuarioId(s.getEstudiante().getId()))
                         .build())
                 .supervisor(s.getSupervisor() == null ? null : SolicitudDTO.SupervisorInfo.builder()
                         .id(s.getSupervisor().getId())

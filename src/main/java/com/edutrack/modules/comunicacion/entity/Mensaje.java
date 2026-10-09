@@ -1,6 +1,6 @@
 package com.edutrack.modules.comunicacion.entity;
 
-import com.edutrack.common.tenant.TenantEntity;
+import com.edutrack.shared.tenant.TenantEntity;
 import com.edutrack.modules.documento.entity.Documento;
 import com.edutrack.modules.documento.entity.TipoDocumento;
 import com.edutrack.modules.usuario.entity.Usuario;

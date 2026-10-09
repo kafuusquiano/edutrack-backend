@@ -4,7 +4,7 @@ import com.edutrack.modules.convenio.entity.Convenio;
 import com.edutrack.modules.oferta.entity.OfertaPractica;
 import com.edutrack.modules.empresa.entity.Empresa;
 import com.edutrack.modules.usuario.entity.Usuario;
-import com.edutrack.common.tenant.TenantEntity;
+import com.edutrack.shared.tenant.TenantEntity;
 import jakarta.persistence.*;
 import lombok.*;
 

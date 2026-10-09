@@ -1,7 +1,7 @@
 package com.edutrack.modules.reporte.controller;
 // Endpoints de KPIs: convenios activos, estudiantes en riesgo
 
-import com.edutrack.common.response.ApiResponse;
+import com.edutrack.shared.response.ApiResponse;
 import org.springframework.security.access.prepost.PreAuthorize;
 import com.edutrack.modules.reporte.dto.ReporteDTO;
 import com.edutrack.modules.reporte.service.ReporteService;

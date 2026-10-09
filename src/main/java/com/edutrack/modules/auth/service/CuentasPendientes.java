@@ -1,11 +1,11 @@
 package com.edutrack.modules.auth.service;
 // Cuentas registradas por la propia persona que nunca verificaron su email
-import com.edutrack.modules.convenio.repository.ConvenioRepository;
+import com.edutrack.modules.convenio.api.ConvenioApi;
 import com.edutrack.modules.empresa.entity.Empresa;
-import com.edutrack.modules.empresa.repository.EmpresaRepository;
-import com.edutrack.modules.solicitud.repository.SolicitudRepository;
+import com.edutrack.modules.empresa.api.EmpresaApi;
+import com.edutrack.modules.solicitud.api.SolicitudApi;
 import com.edutrack.modules.usuario.entity.Usuario;
-import com.edutrack.modules.usuario.repository.UsuarioRepository;
+import com.edutrack.modules.usuario.api.UsuarioApi;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -26,10 +26,10 @@ public class CuentasPendientes {
 
     public static final int DIAS_VALIDEZ = 7;
 
-    private final UsuarioRepository   usuarioRepository;
-    private final EmpresaRepository   empresaRepository;
-    private final ConvenioRepository  convenioRepository;
-    private final SolicitudRepository solicitudRepository;
+    private final UsuarioApi   usuarioApi;
+    private final EmpresaApi   empresaApi;
+    private final ConvenioApi  convenioApi;
+    private final SolicitudApi solicitudApi;
 
     /** Autorregistro nunca verificado (las invitaciones pendientes NO entran: están inactivas). */
     public static boolean sinVerificar(Usuario u) {
@@ -41,12 +41,12 @@ public class CuentasPendientes {
     /** Elimina la cuenta y su empresa (si la creó al registrarse y todavía no tiene actividad). */
     public void eliminar(Usuario u) {
         Empresa empresa = u.getEmpresa();
-        usuarioRepository.delete(u);
-        usuarioRepository.flush();
-        if (empresa != null && convenioRepository.findByEmpresaId(empresa.getId()).isEmpty()
-                && solicitudRepository.findByEmpresaId(empresa.getId()).isEmpty()) {
-            empresaRepository.delete(empresa);
-            empresaRepository.flush();   // antes de que el registro inserte otra con el mismo RUC
+        usuarioApi.delete(u);
+        usuarioApi.flush();
+        if (empresa != null && convenioApi.findByEmpresaId(empresa.getId()).isEmpty()
+                && solicitudApi.findByEmpresaId(empresa.getId()).isEmpty()) {
+            empresaApi.delete(empresa);
+            empresaApi.flush();   // antes de que el registro inserte otra con el mismo RUC
         }
         log.info("Cuenta sin verificar eliminada (id {})", u.getId());
     }
@@ -55,7 +55,7 @@ public class CuentasPendientes {
     @Scheduled(cron = "0 30 3 * * *")
     @Transactional
     public void eliminarAntiguas() {
-        var antiguas = usuarioRepository.findByEmailVerificadoFalseAndActivoTrueAndProveedorAndCreadoEnBefore(
+        var antiguas = usuarioApi.findByEmailVerificadoFalseAndActivoTrueAndProveedorAndCreadoEnBefore(
                 "LOCAL", LocalDateTime.now().minusDays(DIAS_VALIDEZ));
         antiguas.forEach(this::eliminar);
         if (!antiguas.isEmpty()) log.info("Limpieza: {} cuentas sin verificar eliminadas", antiguas.size());

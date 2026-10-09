@@ -1,7 +1,7 @@
 package com.edutrack.modules.contacto.service;
 // Formulario de contacto público: guarda el mensaje y avisa por correo al buzón de la plataforma
-import com.edutrack.common.exception.BadRequestException;
-import com.edutrack.common.service.EmailService;
+import com.edutrack.shared.exception.BadRequestException;
+import com.edutrack.shared.service.EmailService;
 import com.edutrack.modules.contacto.dto.ContactoRequestDTO;
 import com.edutrack.modules.contacto.entity.MensajeContacto;
 import com.edutrack.modules.contacto.repository.MensajeContactoRepository;

@@ -1,11 +1,11 @@
 package com.edutrack.modules.oferta.service;
 // Ofertas de prácticas: las publica la empresa (con convenio vigente), postulan los estudiantes de la institución
-import com.edutrack.common.exception.BadRequestException;
-import com.edutrack.common.exception.ResourceNotFoundException;
-import com.edutrack.common.exception.UnauthorizedException;
+import com.edutrack.shared.exception.BadRequestException;
+import com.edutrack.shared.exception.ResourceNotFoundException;
+import com.edutrack.shared.exception.UnauthorizedException;
 import com.edutrack.modules.convenio.entity.Convenio;
 import com.edutrack.modules.convenio.entity.EstadoConvenio;
-import com.edutrack.modules.convenio.repository.ConvenioRepository;
+import com.edutrack.modules.convenio.api.ConvenioApi;
 import com.edutrack.modules.notificacion.service.NotificacionService;
 import com.edutrack.modules.oferta.dto.OfertaDTO;
 import com.edutrack.modules.oferta.dto.OfertaRequest;
@@ -14,11 +14,11 @@ import com.edutrack.modules.oferta.repository.OfertaPracticaRepository;
 import com.edutrack.modules.solicitud.dto.SolicitudDTO;
 import com.edutrack.modules.solicitud.entity.EstadoSolicitud;
 import com.edutrack.modules.solicitud.entity.Solicitud;
-import com.edutrack.modules.solicitud.repository.SolicitudRepository;
+import com.edutrack.modules.solicitud.api.SolicitudApi;
 import com.edutrack.modules.solicitud.service.SolicitudService;
 import com.edutrack.modules.usuario.entity.Rol;
 import com.edutrack.modules.usuario.entity.Usuario;
-import com.edutrack.modules.usuario.repository.UsuarioRepository;
+import com.edutrack.modules.usuario.api.UsuarioApi;
 import com.edutrack.security.ControlAcceso;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -37,10 +37,10 @@ public class OfertaService {
     private static final int MAX_AVISADOS = 500;
 
     private final OfertaPracticaRepository ofertaRepository;
-    private final ConvenioRepository       convenioRepository;
-    private final SolicitudRepository      solicitudRepository;
+    private final ConvenioApi       convenioApi;
+    private final SolicitudApi      solicitudApi;
     private final SolicitudService         solicitudService;
-    private final UsuarioRepository        usuarioRepository;
+    private final UsuarioApi        usuarioApi;
     private final NotificacionService      notificacionService;
     private final ControlAcceso            controlAcceso;
 
@@ -56,7 +56,7 @@ public class OfertaService {
                     .filter(o -> paraCarrera(o, yo.getCarrera()))
                     .map(o -> {
                         OfertaDTO dto = OfertaDTO.de(o);
-                        dto.setYaPostule(solicitudRepository.existsByEstudianteIdAndOfertaId(yo.getId(), o.getId()));
+                        dto.setYaPostule(solicitudApi.existsByEstudianteIdAndOfertaId(yo.getId(), o.getId()));
                         return dto;
                     }).toList();
             case EMPRESA, SUPERVISOR_EMPRESA -> yo.getEmpresa() == null ? List.of()
@@ -112,12 +112,12 @@ public class OfertaService {
         OfertaPractica oferta = ofertaRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Oferta no encontrada"));
         if (!oferta.admitePostulaciones()) throw new BadRequestException("La oferta ya no recibe postulaciones");
         if (!paraCarrera(oferta, yo.getCarrera())) throw new BadRequestException("La oferta no está dirigida a tu carrera");
-        if (solicitudRepository.existsByEstudianteIdAndOfertaId(yo.getId(), id)) throw new BadRequestException("Ya postulaste a esta oferta");
+        if (solicitudApi.existsByEstudianteIdAndOfertaId(yo.getId(), id)) throw new BadRequestException("Ya postulaste a esta oferta");
         String descripcion = mensaje == null || mensaje.isBlank() ? "Postulación a: " + oferta.getTitulo() : mensaje.strip();
         if (descripcion.length() > 255) throw new BadRequestException("El mensaje no puede superar 255 caracteres");
         Solicitud s = solicitudService.postular(yo, oferta.getConvenio(), oferta.getFechaInicio(), oferta.getFechaFin(), descripcion, oferta);
 
-        for (Usuario admin : usuarioRepository.findByEmpresaIdAndRol(oferta.getEmpresa().getId(), Rol.EMPRESA)) {
+        for (Usuario admin : usuarioApi.findByEmpresaIdAndRol(oferta.getEmpresa().getId(), Rol.EMPRESA)) {
             notificacionService.guardar(admin.getId(), "Nuevo postulante",
                     yo.getNombre() + " postuló a tu oferta «" + oferta.getTitulo() + "»", "INFO", "ofertas?oferta=" + id);
         }
@@ -133,7 +133,7 @@ public class OfertaService {
                 || (yo.getEmpresa() != null && yo.getEmpresa().getId().equals(oferta.getEmpresa().getId())
                     && (yo.getRol() == Rol.EMPRESA || yo.getRol() == Rol.SUPERVISOR_EMPRESA));
         if (!permitido) throw new UnauthorizedException("No tienes acceso a esta oferta");
-        Set<Long> ids = solicitudRepository.findByOfertaIdOrderByCreadoEnDesc(id).stream().map(Solicitud::getId)
+        Set<Long> ids = solicitudApi.findByOfertaIdOrderByCreadoEnDesc(id).stream().map(Solicitud::getId)
                 .collect(Collectors.toSet());
         return solicitudService.getMisSolicitudes(yo.getEmail()).stream().filter(d -> ids.contains(d.getId())).toList();
     }
@@ -168,7 +168,7 @@ public class OfertaService {
 
     /** Convenio vigente de la empresa que cubre toda la práctica. */
     private Convenio convenioPara(Usuario yo, LocalDate fechaFin) {
-        return convenioRepository.findByEmpresaId(yo.getEmpresa().getId()).stream()
+        return convenioApi.findByEmpresaId(yo.getEmpresa().getId()).stream()
                 .filter(c -> Boolean.TRUE.equals(c.getActivo()) && c.getEstado() != EstadoConvenio.VENCIDO)
                 .filter(c -> !c.getFechaFin().isBefore(fechaFin))
                 .max(Comparator.comparing(Convenio::getFechaFin))
@@ -198,7 +198,7 @@ public class OfertaService {
     private List<OfertaDTO> conPostulantes(List<OfertaPractica> ofertas) {
         return ofertas.stream().map(o -> {
             OfertaDTO dto = OfertaDTO.de(o);
-            dto.setPostulantes(solicitudRepository.countByOfertaId(o.getId()));
+            dto.setPostulantes(solicitudApi.countByOfertaId(o.getId()));
             return dto;
         }).toList();
     }
@@ -206,9 +206,9 @@ public class OfertaService {
     /** Aviso a los estudiantes de las carreras destino que no tienen una práctica en curso. */
     private void avisarEstudiantes(OfertaPractica o) {
         Set<EstadoSolicitud> activas = EnumSet.of(EstadoSolicitud.APROBADA, EstadoSolicitud.EN_CURSO);
-        List<Usuario> destinatarios = usuarioRepository.findByRolAndActivoTrueOrderByNombre(Rol.ESTUDIANTE).stream()
+        List<Usuario> destinatarios = usuarioApi.findByRolAndActivoTrueOrderByNombre(Rol.ESTUDIANTE).stream()
                 .filter(e -> Boolean.TRUE.equals(e.getEmailVerificado()) && paraCarrera(o, e.getCarrera()))
-                .filter(e -> !solicitudRepository.existsByEstudianteIdAndEstadoIn(e.getId(), activas))
+                .filter(e -> !solicitudApi.existsByEstudianteIdAndEstadoIn(e.getId(), activas))
                 .limit(MAX_AVISADOS).toList();
         if (destinatarios.isEmpty()) return;
         notificacionService.guardarVarios(destinatarios, "Nueva oferta de prácticas",

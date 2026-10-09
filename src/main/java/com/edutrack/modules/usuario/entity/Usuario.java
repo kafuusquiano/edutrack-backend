@@ -1,6 +1,6 @@
 package com.edutrack.modules.usuario.entity;
 
-import com.edutrack.common.tenant.TenantEntity;
+import com.edutrack.shared.tenant.TenantEntity;
 import com.edutrack.modules.empresa.entity.Empresa;
 import com.edutrack.security.RolPermisos;
 import com.fasterxml.jackson.annotation.JsonIgnore;

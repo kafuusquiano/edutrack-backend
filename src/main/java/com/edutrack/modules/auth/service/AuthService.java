@@ -1,22 +1,25 @@
 package com.edutrack.modules.auth.service;
 
-import com.edutrack.common.exception.BadRequestException;
-import com.edutrack.common.exception.DemasiadasSolicitudesException;
+import com.edutrack.shared.incidencias.TipoIncidencia;
+import com.edutrack.shared.incidencias.Incidencias;
+import com.edutrack.modules.usuario.service.InvitacionService;
+import com.edutrack.shared.exception.BadRequestException;
+import com.edutrack.shared.exception.DemasiadasSolicitudesException;
 import java.time.Duration;
 import com.edutrack.security.VerificadorCodigos;
 import com.edutrack.security.LimitadorIntentos;
-import com.edutrack.common.util.IpCliente;
-import com.edutrack.common.service.EmailService;
+import com.edutrack.shared.util.IpCliente;
+import com.edutrack.shared.service.EmailService;
 import com.edutrack.modules.auth.dto.*;
 import com.edutrack.modules.empresa.entity.Empresa;
-import com.edutrack.modules.empresa.repository.EmpresaRepository;
+import com.edutrack.modules.empresa.api.EmpresaApi;
 import com.edutrack.modules.institucion.entity.Institucion;
 import com.edutrack.modules.institucion.service.InstitucionService;
 import com.edutrack.modules.usuario.entity.CodigoVerificacion;
 import com.edutrack.modules.usuario.entity.Rol;
 import com.edutrack.modules.usuario.entity.Usuario;
-import com.edutrack.modules.usuario.repository.CodigoVerificacionRepository;
-import com.edutrack.modules.usuario.repository.UsuarioRepository;
+import com.edutrack.modules.usuario.api.CodigoVerificacionApi;
+import com.edutrack.modules.usuario.api.UsuarioApi;
 import com.edutrack.security.ControlAcceso;
 import com.edutrack.security.jwt.JwtUtils;
 import com.google.api.client.googleapis.auth.oauth2.GoogleIdToken;
@@ -42,13 +45,14 @@ import java.util.UUID;
 @Slf4j
 public class AuthService {
 
-    private final UsuarioRepository            usuarioRepository;
-    private final CodigoVerificacionRepository codigoRepo;
+    private final UsuarioApi            usuarioApi;
+    private final CodigoVerificacionApi codigoApi;
     private final PasswordEncoder              passwordEncoder;
     private final JwtUtils                     jwtUtils;
     private final AuthenticationManager        authenticationManager;
     private final EmailService                 emailService;
-    private final EmpresaRepository            empresaRepository;
+    private final Incidencias                  incidencias;
+    private final EmpresaApi            empresaApi;
     private final InstitucionService           institucionService;
     private final ControlAcceso                controlAcceso;
     private final LimitadorIntentos            limitador;
@@ -84,7 +88,7 @@ public class AuthService {
         limitador.comprobar(claveIp, FALLOS_LOGIN_POR_IP, QUINCE_MIN,
                 "Demasiados intentos fallidos desde tu red. Espera 15 minutos.");
 
-        Usuario usuario = usuarioRepository.findByEmail(email).orElse(null);
+        Usuario usuario = usuarioApi.findByEmail(email).orElse(null);
         if (usuario == null || !passwordEncoder.matches(request.getPassword(), usuario.getPassword())) {
             limitador.registrar(claveEmail);
             limitador.registrar(claveIp);
@@ -138,7 +142,7 @@ public class AuthService {
         email = normalizar(email);
         verificador.validarYConsumir(email, TIPO_2FA, codigo, "Inicia sesión nuevamente.");
 
-        Usuario usuario = usuarioRepository.findByEmail(email)
+        Usuario usuario = usuarioApi.findByEmail(email)
                 .orElseThrow(() -> new BadRequestException("Usuario no encontrado"));
 
         String token = jwtUtils.generateToken(usuario.getEmail(), usuario.getInstitucionId());
@@ -155,7 +159,7 @@ public class AuthService {
         verificarRolRegistrable(request.getRol());
         String email = normalizar(request.getEmail());
 
-        Usuario existente = usuarioRepository.findByEmail(email).orElse(null);
+        Usuario existente = usuarioApi.findByEmail(email).orElse(null);
         if (existente != null) {
             if (CuentasPendientes.sinVerificar(existente)) {
                 // Nunca se verificó: quizá la creó otra persona con este email. Se reemplaza por la nueva.
@@ -185,7 +189,7 @@ public class AuthService {
                 .proveedor("LOCAL")
                 .build();
         usuario.setInstitucionId(institucion.getId());
-        usuarioRepository.save(usuario);
+        usuarioApi.save(usuario);
 
         if (request.getRol() == Rol.EMPRESA) {
             Empresa empresa = Empresa.builder()
@@ -196,8 +200,8 @@ public class AuthService {
                     .build();
             empresa.setInstitucionId(institucion.getId());
             // Quien registra la empresa queda como su administrador
-            usuario.setEmpresa(empresaRepository.save(empresa));
-            usuarioRepository.save(usuario);
+            usuario.setEmpresa(empresaApi.save(empresa));
+            usuarioApi.save(usuario);
         }
 
         // Enviar código de verificación de email
@@ -212,10 +216,10 @@ public class AuthService {
         email = normalizar(email);
         verificador.validarYConsumir(email, TIPO_VERIFICAR_EMAIL, codigo, "Solicita uno nuevo.");
 
-        Usuario usuario = usuarioRepository.findByEmail(email)
+        Usuario usuario = usuarioApi.findByEmail(email)
                 .orElseThrow(() -> new BadRequestException("Usuario no encontrado"));
         usuario.setEmailVerificado(true);
-        usuarioRepository.save(usuario);
+        usuarioApi.save(usuario);
 
         enviarBienvenidaAsync(usuario.getEmail(), usuario.getNombre(),
                               usuario.getRol().name());
@@ -232,7 +236,7 @@ public class AuthService {
         limitador.verificar("reenvio:ip:" + IpCliente.actual(), RECUPERACIONES_POR_IP, UNA_HORA,
                 "Demasiadas solicitudes desde tu red. Inténtalo de nuevo en una hora.");
         // Respuesta neutra: no revela si el email existe ni si ya está verificado
-        usuarioRepository.findByEmail(normalizar(email))
+        usuarioApi.findByEmail(normalizar(email))
                 .filter(CuentasPendientes::sinVerificar)
                 .filter(u -> puedeRecibirCodigo(u.getEmail()))
                 .ifPresent(u -> enviarCodigoVerificacionEmail(u.getEmail()));
@@ -250,6 +254,12 @@ public class AuthService {
         GoogleIdToken googleToken;
         try {
             googleToken = verifier.verify(idToken);
+        } catch (java.io.IOException e) {
+            // No se pudo contactar con Google (red, certificados): fallo del sistema, no del usuario.
+            // Al usuario se le muestra el mismo mensaje de siempre; el dueño de la plataforma recibe el aviso
+            incidencias.registrar(TipoIncidencia.LOGIN_GOOGLE_FALLIDO, "inicio de sesión con Google",
+                    "LOGIN_GOOGLE|" + Incidencias.causa(e), e, java.util.Map.of());
+            throw new BadRequestException("Token de Google inválido");
         } catch (Exception e) {
             throw new BadRequestException("Token de Google inválido");
         }
@@ -263,9 +273,9 @@ public class AuthService {
         log.debug("Login con Google");
 
         // Verificar si ya existe
-        boolean esNuevo = !usuarioRepository.existsByEmail(email);
+        boolean esNuevo = !usuarioApi.existsByEmail(email);
 
-        Usuario usuario = usuarioRepository.findByEmail(email)
+        Usuario usuario = usuarioApi.findByEmail(email)
                 .orElseGet(() -> {
                     // Usuario nuevo via Google — SIN rol definido aún
                     Usuario nuevo = Usuario.builder()
@@ -281,7 +291,7 @@ public class AuthService {
                             .build();
                     nuevo.setInstitucionId(
                             institucionService.resolverParaRegistro(codigoInstitucion).getId());
-                    return usuarioRepository.save(nuevo);
+                    return usuarioApi.save(nuevo);
                 });
 
         // Mismas comprobaciones de estado que el login con contraseña
@@ -297,13 +307,13 @@ public class AuthService {
         if (!Boolean.TRUE.equals(usuario.getEmailVerificado())) {
             // Se registró con contraseña y no verificó, pero Google ya confirma que el email es suyo
             usuario.setEmailVerificado(true);
-            usuarioRepository.save(usuario);
+            usuarioApi.save(usuario);
         }
 
         // Actualizar foto si cambió
         if (fotoPerfil != null && !fotoPerfil.equals(usuario.getFotoPerfil())) {
             usuario.setFotoPerfil(fotoPerfil);
-            usuarioRepository.save(usuario);
+            usuarioApi.save(usuario);
         }
 
         String token = jwtUtils.generateToken(usuario.getEmail(), usuario.getInstitucionId());
@@ -325,7 +335,7 @@ public class AuthService {
         controlAcceso.verificarMismoUsuario(usuarioId);
         verificarRolRegistrable(request.getRol());
 
-        Usuario usuario = usuarioRepository.findById(usuarioId)
+        Usuario usuario = usuarioApi.findById(usuarioId)
                 .orElseThrow(() -> new BadRequestException("Usuario no encontrado"));
 
         if (usuario.getRol() != null) {
@@ -337,7 +347,7 @@ public class AuthService {
         usuario.setCiclo(request.getCiclo());
         usuario.setRuc(request.getRuc());
         usuario.setSector(request.getSector());
-        usuarioRepository.save(usuario);
+        usuarioApi.save(usuario);
 
         if (request.getRol() == Rol.EMPRESA) {
             Empresa empresa = Empresa.builder()
@@ -347,8 +357,8 @@ public class AuthService {
                     .activa(true)
                     .build();
             empresa.setInstitucionId(usuario.getInstitucionId());
-            usuario.setEmpresa(empresaRepository.save(empresa));
-            usuarioRepository.save(usuario);
+            usuario.setEmpresa(empresaApi.save(empresa));
+            usuarioApi.save(usuario);
         }
 
         enviarBienvenidaAsync(usuario.getEmail(), usuario.getNombre(),
@@ -366,7 +376,7 @@ public class AuthService {
         verificador.validarYConsumir(email, InvitacionService.TIPO_INVITACION, req.getCodigo(),
                 "Pide que te inviten de nuevo.");
 
-        Usuario usuario = usuarioRepository.findByEmail(email)
+        Usuario usuario = usuarioApi.findByEmail(email)
                 .orElseThrow(() -> new BadRequestException("Usuario no encontrado"));
         if (!InvitacionService.esPendiente(usuario)) {
             throw new BadRequestException("Esta cuenta ya fue activada");
@@ -376,7 +386,7 @@ public class AuthService {
         usuario.setPasswordCambiadoEn(LocalDateTime.now());
         usuario.setActivo(true);
         usuario.setEmailVerificado(true);
-        usuarioRepository.save(usuario);
+        usuarioApi.save(usuario);
 
         enviarBienvenidaAsync(usuario.getEmail(), usuario.getNombre(), usuario.getRol().name());
         log.info("Cuenta invitada activada: usuario {}", usuario.getId());
@@ -387,7 +397,7 @@ public class AuthService {
     // ─── Me ──────────────────────────────────────────────────────────────────
 
     public AuthResponse.UserInfo getMe(String email) {
-        Usuario u = usuarioRepository.findByEmail(email)
+        Usuario u = usuarioApi.findByEmail(email)
                 .orElseThrow(() -> new BadRequestException("Usuario no encontrado"));
         return toUserInfo(u);
     }
@@ -399,16 +409,16 @@ public class AuthService {
         limitador.verificar("recuperacion:ip:" + IpCliente.actual(), RECUPERACIONES_POR_IP, UNA_HORA,
                 "Demasiadas solicitudes desde tu red. Inténtalo de nuevo en una hora.");
         // Respuesta neutra: no revela si el email tiene cuenta (el controller responde siempre lo mismo)
-        Usuario usuario = usuarioRepository.findByEmail(normalizar(email)).orElse(null);
+        Usuario usuario = usuarioApi.findByEmail(normalizar(email)).orElse(null);
         if (usuario == null || !Boolean.TRUE.equals(usuario.getActivo())) return;
 
         String destino = usuario.getEmail();
         // Superado el límite no se envía nada, pero se responde igual: un 429 delataría que la cuenta existe
         if (!puedeRecibirCodigo(destino)) return;
         limitarEnvioCodigos(destino);
-        codigoRepo.invalidarCodigos(destino, TIPO_RECUPERAR);
+        codigoApi.invalidarCodigos(destino, TIPO_RECUPERAR);
         String codigo = generarCodigo();
-        codigoRepo.save(CodigoVerificacion.builder()
+        codigoApi.save(CodigoVerificacion.builder()
                 .email(destino).codigo(codigo).tipo(TIPO_RECUPERAR)
                 .usado(false).expiraEn(LocalDateTime.now().plusMinutes(10)).build());
 
@@ -424,12 +434,12 @@ public class AuthService {
         String email = normalizar(req.getEmail());
         verificador.validarYConsumir(email, TIPO_RECUPERAR, req.getCodigo(), "Solicita uno nuevo.");
 
-        Usuario u = usuarioRepository.findByEmail(email)
+        Usuario u = usuarioApi.findByEmail(email)
                 .orElseThrow(() -> new BadRequestException("Código inválido o expirado. Solicita uno nuevo."));
         u.setPassword(passwordEncoder.encode(req.getNuevaPassword()));
         // Cierra todas las sesiones abiertas (incluida la de quien pudo haber robado la cuenta)
         u.setPasswordCambiadoEn(LocalDateTime.now());
-        usuarioRepository.save(u);
+        usuarioApi.save(u);
 
         enviarPasswordCambiadoAsync(u.getEmail(), u.getNombre());
     }
@@ -438,9 +448,9 @@ public class AuthService {
 
     private void enviarCodigoVerificacionEmail(String email) {
         limitarEnvioCodigos(email);
-        codigoRepo.invalidarCodigos(email, TIPO_VERIFICAR_EMAIL);
+        codigoApi.invalidarCodigos(email, TIPO_VERIFICAR_EMAIL);
         String codigo = generarCodigo();
-        codigoRepo.save(CodigoVerificacion.builder()
+        codigoApi.save(CodigoVerificacion.builder()
                 .email(email).codigo(codigo).tipo(TIPO_VERIFICAR_EMAIL)
                 .usado(false).expiraEn(LocalDateTime.now().plusMinutes(15)).build());
         enviarVerificacionEmailAsync(email, codigo);
@@ -448,9 +458,9 @@ public class AuthService {
 
     private void enviarCodigo2FA(String email) {
         limitarEnvioCodigos(email);
-        codigoRepo.invalidarCodigos(email, TIPO_2FA);
+        codigoApi.invalidarCodigos(email, TIPO_2FA);
         String codigo = generarCodigo();
-        codigoRepo.save(CodigoVerificacion.builder()
+        codigoApi.save(CodigoVerificacion.builder()
                 .email(email).codigo(codigo).tipo(TIPO_2FA)
                 .usado(false).expiraEn(LocalDateTime.now().plusMinutes(10)).build());
         enviar2FAAsync(email, codigo);

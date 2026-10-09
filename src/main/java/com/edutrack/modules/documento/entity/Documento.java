@@ -1,7 +1,7 @@
 package com.edutrack.modules.documento.entity;
 // Entidad Documento (url, tipo, solicitud)
 import com.edutrack.modules.solicitud.entity.Solicitud;
-import com.edutrack.common.tenant.TenantEntity;
+import com.edutrack.shared.tenant.TenantEntity;
 import jakarta.persistence.*;
 import lombok.*;
 

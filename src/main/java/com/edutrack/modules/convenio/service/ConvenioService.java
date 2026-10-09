@@ -1,9 +1,10 @@
 package com.edutrack.modules.convenio.service;
 // Lógica de gestión de convenios y estados
 
-import com.edutrack.common.exception.BadRequestException;
-import com.edutrack.common.exception.ResourceNotFoundException;
-import com.edutrack.common.exception.UnauthorizedException;
+import com.edutrack.shared.exception.BadRequestException;
+import org.springframework.transaction.annotation.Transactional;
+import com.edutrack.shared.exception.ResourceNotFoundException;
+import com.edutrack.shared.exception.UnauthorizedException;
 import com.edutrack.modules.convenio.dto.ConvenioDTO;
 import com.edutrack.modules.convenio.dto.ConvenioRequestDTO;
 import com.edutrack.modules.usuario.entity.Usuario;
@@ -11,22 +12,25 @@ import com.edutrack.security.ControlAcceso;
 import com.edutrack.modules.convenio.entity.Convenio;
 import com.edutrack.modules.convenio.entity.EstadoConvenio;
 import com.edutrack.modules.convenio.repository.ConvenioRepository;
-import com.edutrack.modules.empresa.repository.EmpresaRepository;
-import com.edutrack.modules.solicitud.repository.SolicitudRepository;
+import com.edutrack.modules.empresa.api.EmpresaApi;
+import com.edutrack.modules.convenio.spi.UsoDeConvenios;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
 import java.util.List;
 
+// Cada operación es atómica: si un paso falla (p. ej. al emitir la constancia o notificar),
+// no quedan cambios a medias en la base de datos
+@Transactional
 @Service
 @RequiredArgsConstructor
 public class ConvenioService {
 
     private final ConvenioRepository convenioRepository;
-    private final EmpresaRepository  empresaRepository;
+    private final EmpresaApi  empresaApi;
     private final ControlAcceso      controlAcceso;
-    private final SolicitudRepository solicitudRepository;
+    private final UsoDeConvenios solicitudApi;
 
     /** Coordinación: todos. Empresa y sus supervisores: los de la empresa. Estudiante: solo activos. */
     public List<ConvenioDTO> getAll() {
@@ -58,7 +62,7 @@ public class ConvenioService {
 
     public ConvenioDTO create(ConvenioRequestDTO dto) {
         validarFechas(dto);
-        var empresa = empresaRepository.findById(dto.getEmpresaId())
+        var empresa = empresaApi.findById(dto.getEmpresaId())
                 .orElseThrow(() -> new ResourceNotFoundException("Empresa no encontrada"));
         Convenio convenio = Convenio.builder()
                 .empresa(empresa)
@@ -83,7 +87,7 @@ public class ConvenioService {
     public void delete(Long id) {
         if (!convenioRepository.existsById(id))
             throw new ResourceNotFoundException("Convenio no encontrado");
-        if (solicitudRepository.existsByConvenioId(id)) {
+        if (solicitudApi.existsByConvenioId(id)) {
             throw new BadRequestException("Este convenio tiene prácticas registradas: desactívalo en lugar de eliminarlo");
         }
         convenioRepository.deleteById(id);

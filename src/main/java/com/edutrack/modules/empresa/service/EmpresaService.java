@@ -1,13 +1,14 @@
 package com.edutrack.modules.empresa.service;
 // Lógica de negocio de empresas
-import com.edutrack.common.exception.BadRequestException;
-import com.edutrack.modules.usuario.repository.UsuarioRepository;
+import com.edutrack.shared.exception.BadRequestException;
+import org.springframework.transaction.annotation.Transactional;
+import com.edutrack.modules.usuario.api.UsuarioApi;
 import com.edutrack.modules.usuario.entity.Usuario;
 import com.edutrack.modules.usuario.entity.Rol;
 import com.edutrack.modules.empresa.dto.MiembroEmpresaDTO;
-import com.edutrack.modules.auth.service.InvitacionService;
+import com.edutrack.modules.usuario.service.InvitacionService;
 import com.edutrack.modules.auth.dto.InvitacionRequestDTO;
-import com.edutrack.common.exception.ResourceNotFoundException;
+import com.edutrack.shared.exception.ResourceNotFoundException;
 import com.edutrack.modules.empresa.dto.EmpresaDTO;
 import com.edutrack.modules.empresa.dto.EmpresaRequestDTO;
 import com.edutrack.modules.empresa.entity.Empresa;
@@ -17,12 +18,15 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 
+// Cada operación es atómica: si un paso falla (p. ej. al emitir la constancia o notificar),
+// no quedan cambios a medias en la base de datos
+@Transactional
 @Service
 @RequiredArgsConstructor
 public class EmpresaService {
 
     private final EmpresaRepository empresaRepository;
-    private final UsuarioRepository usuarioRepository;
+    private final UsuarioApi usuarioApi;
     private final InvitacionService invitacionService;
 
     public List<EmpresaDTO> getAll() {
@@ -77,7 +81,7 @@ public class EmpresaService {
 
     public List<MiembroEmpresaDTO> getSupervisores(Long usuarioId) {
         Empresa empresa = getEntidadDeUsuario(usuarioId);
-        return usuarioRepository.findByEmpresaIdAndRol(empresa.getId(), Rol.SUPERVISOR_EMPRESA)
+        return usuarioApi.findByEmpresaIdAndRol(empresa.getId(), Rol.SUPERVISOR_EMPRESA)
                 .stream().map(MiembroEmpresaDTO::de).toList();
     }
 
@@ -91,7 +95,7 @@ public class EmpresaService {
     /** Activa o desactiva a un supervisor de la propia empresa (un invitado pendiente no se puede activar así). */
     public MiembroEmpresaDTO toggleSupervisor(Long usuarioId, Long supervisorId) {
         Empresa empresa = getEntidadDeUsuario(usuarioId);
-        Usuario supervisor = usuarioRepository.findById(supervisorId)
+        Usuario supervisor = usuarioApi.findById(supervisorId)
                 .filter(u -> u.getRol() == Rol.SUPERVISOR_EMPRESA && u.getEmpresa() != null
                         && u.getEmpresa().getId().equals(empresa.getId()))
                 .orElseThrow(() -> new ResourceNotFoundException("Supervisor no encontrado en tu empresa"));
@@ -99,7 +103,7 @@ public class EmpresaService {
             throw new BadRequestException("El supervisor aún no activó su cuenta desde la invitación");
         }
         supervisor.setActivo(!supervisor.getActivo());
-        return MiembroEmpresaDTO.de(usuarioRepository.save(supervisor));
+        return MiembroEmpresaDTO.de(usuarioApi.save(supervisor));
     }
 
     public void delete(Long id) {
@@ -114,7 +118,7 @@ public class EmpresaService {
     }
 
     private Empresa getEntidadDeUsuario(Long usuarioId) {
-        Empresa empresa = usuarioRepository.findById(usuarioId)
+        Empresa empresa = usuarioApi.findById(usuarioId)
                 .map(Usuario::getEmpresa)
                 .orElse(null);
         if (empresa == null) throw new ResourceNotFoundException("Empresa no encontrada para este usuario");

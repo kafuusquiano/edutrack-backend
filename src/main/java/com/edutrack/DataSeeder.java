@@ -1,6 +1,6 @@
 package com.edutrack;
 
-import com.edutrack.common.tenant.TenantContext;
+import com.edutrack.shared.tenant.TenantContext;
 import com.edutrack.modules.institucion.service.InstitucionService;
 import com.edutrack.modules.asistente.entity.AsistenteConfig;
 import com.edutrack.modules.asistente.repository.AsistenteConfigRepository;

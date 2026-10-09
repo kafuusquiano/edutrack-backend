@@ -1,28 +1,28 @@
 package com.edutrack.modules.comunicacion.service;
 // Chat por práctica: mensajes con adjuntos, solicitud y entrega de documentos, lecturas y "escribiendo…"
-import com.edutrack.common.exception.BadRequestException;
-import com.edutrack.common.exception.ResourceNotFoundException;
-import com.edutrack.common.exception.UnauthorizedException;
-import com.edutrack.common.service.EmailService;
+import com.edutrack.shared.exception.BadRequestException;
+import com.edutrack.shared.exception.ResourceNotFoundException;
+import com.edutrack.shared.exception.UnauthorizedException;
+import com.edutrack.shared.service.EmailService;
 import com.edutrack.modules.comunicacion.dto.AdjuntoDTO;
 import com.edutrack.modules.comunicacion.dto.ConversacionDTO;
 import com.edutrack.modules.comunicacion.dto.EstadoDocumentosDTO;
 import com.edutrack.modules.comunicacion.dto.MensajeDTO;
 import com.edutrack.modules.comunicacion.dto.SolicitarDocumentoRequest;
 import com.edutrack.modules.comunicacion.entity.*;
-import com.edutrack.modules.comunicacion.realtime.EventosTiempoReal;
+import com.edutrack.shared.realtime.EventosTiempoReal;
 import com.edutrack.modules.comunicacion.repository.AdjuntoRepository;
 import com.edutrack.modules.comunicacion.repository.ConversacionLecturaRepository;
 import com.edutrack.modules.comunicacion.repository.ConversacionRepository;
 import com.edutrack.modules.comunicacion.repository.MensajeRepository;
 import com.edutrack.modules.documento.entity.Documento;
 import com.edutrack.modules.documento.entity.TipoDocumento;
-import com.edutrack.modules.documento.repository.DocumentoRepository;
+import com.edutrack.modules.documento.api.DocumentoApi;
 import com.edutrack.modules.documento.service.DocumentoService;
-import com.edutrack.modules.notificacion.repository.NotificacionRepository;
+import com.edutrack.modules.notificacion.api.NotificacionApi;
 import com.edutrack.modules.notificacion.service.NotificacionService;
 import com.edutrack.modules.solicitud.entity.Solicitud;
-import com.edutrack.modules.solicitud.repository.SolicitudRepository;
+import com.edutrack.modules.solicitud.api.SolicitudApi;
 import com.edutrack.modules.usuario.entity.Rol;
 import com.edutrack.modules.usuario.entity.Usuario;
 import com.edutrack.security.ControlAcceso;
@@ -55,11 +55,11 @@ public class ConversacionService {
     private final ConversacionLecturaRepository lecturaRepository;
     private final AdjuntoRepository             adjuntoRepository;
     private final AdjuntoService                adjuntoService;
-    private final SolicitudRepository           solicitudRepository;
-    private final DocumentoRepository           documentoRepository;
+    private final SolicitudApi           solicitudApi;
+    private final DocumentoApi           documentoApi;
     private final DocumentoService              documentoService;
     private final NotificacionService           notificacionService;
-    private final NotificacionRepository        notificacionRepository;
+    private final NotificacionApi        notificacionApi;
     private final EmailService                  emailService;
     private final ReglasConversacion            reglas;
     private final EventosTiempoReal             eventos;
@@ -211,7 +211,7 @@ public class ConversacionService {
         if (pedido.getDocumento() != null) throw new BadRequestException("Ya entregaste este documento");
 
         var subido = documentoService.subirDocumento(archivo, s.getId(), pedido.getTipoDocumento().name());
-        Documento documento = documentoRepository.findById(subido.getId()).orElseThrow();
+        Documento documento = documentoApi.findById(subido.getId()).orElseThrow();
         pedido.setDocumento(documento);
         mensajeRepository.save(pedido);
 
@@ -289,15 +289,15 @@ public class ConversacionService {
             publicar(s, canal, EventosTiempoReal.LEIDO,
                     Map.of("solicitudId", s.getId(), "canal", canal, "usuarioId", yo.getId(), "hastaId", hasta));
         }
-        var notificaciones = notificacionRepository.findByUsuarioIdAndEnlaceAndLeidaFalse(yo.getId(), enlace(s, canal));
+        var notificaciones = notificacionApi.findByUsuarioIdAndEnlaceAndLeidaFalse(yo.getId(), enlace(s, canal));
         notificaciones.forEach(n -> n.setLeida(true));
-        notificacionRepository.saveAll(notificaciones);
+        notificacionApi.saveAll(notificaciones);
     }
 
     /** "Fulano está escribiendo…": se reenvía a los demás participantes, no se guarda. */
     public void escribiendo(Long solicitudId, CanalConversacion canal) {
         Usuario yo = controlAcceso.actual();
-        Solicitud s = solicitudRepository.findById(solicitudId).orElse(null);
+        Solicitud s = solicitudApi.findById(solicitudId).orElse(null);
         if (s == null || !reglas.participa(yo, s, canal) || !reglas.disponible(s, canal) || reglas.soloLectura(s)) return;
         List<Long> otros = reglas.participantes(s, canal).stream().map(Usuario::getId)
                 .filter(id -> !id.equals(yo.getId())).toList();
@@ -312,7 +312,7 @@ public class ConversacionService {
         Usuario yo = controlAcceso.actual();
         Solicitud s = solicitud(solicitudId);
         controlAcceso.verificarLectura(s);
-        Set<TipoDocumento> entregados = documentoRepository.findBySolicitudId(solicitudId).stream()
+        Set<TipoDocumento> entregados = documentoApi.findBySolicitudId(solicitudId).stream()
                 .map(Documento::getTipo).collect(Collectors.toSet());
         var requeridos = Arrays.stream(TipoDocumento.REQUERIDOS)
                 .map(t -> new EstadoDocumentosDTO.Requerido(t.name(), t.etiqueta, entregados.contains(t))).toList();
@@ -334,10 +334,10 @@ public class ConversacionService {
     /** Canales de las prácticas visibles para el usuario en los que participa. */
     private List<Canal> canalesVisibles(Usuario yo) {
         List<Solicitud> solicitudes = switch (yo.getRol()) {
-            case ESTUDIANTE -> solicitudRepository.findByEstudianteId(yo.getId());
-            case EMPRESA -> yo.getEmpresa() == null ? List.of() : solicitudRepository.findByEmpresaId(yo.getEmpresa().getId());
-            case SUPERVISOR_EMPRESA -> solicitudRepository.findBySupervisorId(yo.getId());
-            case COORDINADOR, ADMIN_INSTITUCION -> solicitudRepository.findAll();
+            case ESTUDIANTE -> solicitudApi.findByEstudianteId(yo.getId());
+            case EMPRESA -> yo.getEmpresa() == null ? List.of() : solicitudApi.findByEmpresaId(yo.getEmpresa().getId());
+            case SUPERVISOR_EMPRESA -> solicitudApi.findBySupervisorId(yo.getId());
+            case COORDINADOR, ADMIN_INSTITUCION -> solicitudApi.findAll();
             case PLATAFORMA -> List.of();
         };
         if (solicitudes.isEmpty()) return List.of();
@@ -457,7 +457,7 @@ public class ConversacionService {
     }
 
     private Solicitud solicitud(Long id) {
-        return solicitudRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Práctica no encontrada"));
+        return solicitudApi.findById(id).orElseThrow(() -> new ResourceNotFoundException("Práctica no encontrada"));
     }
 
     /** Verifica acceso y que la práctica no esté cerrada (chat en solo lectura). */

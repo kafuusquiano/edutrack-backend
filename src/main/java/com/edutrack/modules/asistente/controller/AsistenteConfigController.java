@@ -1,6 +1,6 @@
 package com.edutrack.modules.asistente.controller;
 
-import com.edutrack.common.response.ApiResponse;
+import com.edutrack.shared.response.ApiResponse;
 import com.edutrack.modules.asistente.dto.AsistenteConfigDTO;
 import com.edutrack.modules.asistente.entity.AsistenteConfig;
 import com.edutrack.modules.asistente.service.AsistenteConfigService;

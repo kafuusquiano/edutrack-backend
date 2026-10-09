@@ -1,15 +1,15 @@
 package com.edutrack.modules.calendario.service;
 // Calendario por rol: fechas límite de avisos, inicio y fin de prácticas, informes, convenios y ofertas
-import com.edutrack.common.exception.BadRequestException;
-import com.edutrack.modules.comunicacion.repository.AvisoDestinatarioRepository;
-import com.edutrack.modules.comunicacion.repository.AvisoRepository;
-import com.edutrack.modules.convenio.repository.ConvenioRepository;
+import com.edutrack.shared.exception.BadRequestException;
+import com.edutrack.modules.comunicacion.api.AvisoDestinatarioApi;
+import com.edutrack.modules.comunicacion.api.AvisoApi;
+import com.edutrack.modules.convenio.api.ConvenioApi;
 import com.edutrack.modules.oferta.entity.OfertaPractica;
-import com.edutrack.modules.oferta.repository.OfertaPracticaRepository;
-import com.edutrack.modules.seguimiento.repository.InformeSemanalRepository;
+import com.edutrack.modules.oferta.api.OfertaPracticaApi;
+import com.edutrack.modules.seguimiento.api.InformeSemanalApi;
 import com.edutrack.modules.solicitud.entity.EstadoSolicitud;
 import com.edutrack.modules.solicitud.entity.Solicitud;
-import com.edutrack.modules.solicitud.repository.SolicitudRepository;
+import com.edutrack.modules.solicitud.api.SolicitudApi;
 import com.edutrack.modules.usuario.entity.Rol;
 import com.edutrack.modules.usuario.entity.Usuario;
 import com.edutrack.security.ControlAcceso;
@@ -32,12 +32,12 @@ public class CalendarioService {
 
     public record Evento(LocalDate fecha, String tipo, String titulo, String detalle, String enlace) {}
 
-    private final SolicitudRepository         solicitudRepository;
-    private final AvisoDestinatarioRepository destinatarioRepository;
-    private final AvisoRepository             avisoRepository;
-    private final ConvenioRepository          convenioRepository;
-    private final OfertaPracticaRepository    ofertaRepository;
-    private final InformeSemanalRepository    informeRepository;
+    private final SolicitudApi         solicitudApi;
+    private final AvisoDestinatarioApi destinatarioApi;
+    private final AvisoApi             avisoApi;
+    private final ConvenioApi          convenioApi;
+    private final OfertaPracticaApi    ofertaApi;
+    private final InformeSemanalApi    informeApi;
     private final ControlAcceso               controlAcceso;
 
     public List<Evento> eventos(LocalDate desde, LocalDate hasta) {
@@ -58,16 +58,16 @@ public class CalendarioService {
     }
 
     private void deEstudiante(Usuario yo, List<Evento> eventos) {
-        for (Solicitud s : solicitudRepository.findByEstudianteId(yo.getId())) {
+        for (Solicitud s : solicitudApi.findByEstudianteId(yo.getId())) {
             if (!VIGENTES.contains(s.getEstado())) continue;
             practica(s, s.getEmpresa().getNombre(), eventos);
             if (s.getEstado() == EstadoSolicitud.EN_CURSO) informesPendientes(s, eventos);
         }
-        destinatarioRepository.findByUsuarioIdOrderByAvisoCreadoEnDesc(yo.getId()).stream()
+        destinatarioApi.findByUsuarioIdOrderByAvisoCreadoEnDesc(yo.getId()).stream()
                 .filter(d -> d.getAviso().getFechaLimite() != null && d.getCompletadoEn() == null)
                 .forEach(d -> eventos.add(new Evento(d.getAviso().getFechaLimite(), "AVISO", d.getAviso().getTitulo(),
                         "Fecha límite · " + d.getAviso().getAutor().getNombre(), "avisos?aviso=" + d.getAviso().getId())));
-        ofertaRepository.findByEstadoAndCierrePostulacionGreaterThanEqualOrderByCreadoEnDesc(OfertaPractica.Estado.ABIERTA, LocalDate.now())
+        ofertaApi.findByEstadoAndCierrePostulacionGreaterThanEqualOrderByCreadoEnDesc(OfertaPractica.Estado.ABIERTA, LocalDate.now())
                 .stream().filter(o -> o.getCarreras() == null || (yo.getCarrera() != null
                         && Arrays.stream(o.getCarreras().split("\\|")).anyMatch(c -> c.equalsIgnoreCase(yo.getCarrera()))))
                 .forEach(o -> eventos.add(new Evento(o.getCierrePostulacion(), "OFERTA", "Cierra la oferta: " + o.getTitulo(),
@@ -76,15 +76,15 @@ public class CalendarioService {
 
     private void deEmpresa(Usuario yo, List<Evento> eventos) {
         List<Solicitud> practicas = yo.getRol() == Rol.SUPERVISOR_EMPRESA
-                ? solicitudRepository.findBySupervisorId(yo.getId())
-                : yo.getEmpresa() == null ? List.of() : solicitudRepository.findByEmpresaId(yo.getEmpresa().getId());
+                ? solicitudApi.findBySupervisorId(yo.getId())
+                : yo.getEmpresa() == null ? List.of() : solicitudApi.findByEmpresaId(yo.getEmpresa().getId());
         practicas.stream().filter(s -> VIGENTES.contains(s.getEstado()) && s.getEstado() != EstadoSolicitud.PENDIENTE)
                 .forEach(s -> practica(s, s.getEstudiante().getNombre(), eventos));
         if (yo.getRol() == Rol.EMPRESA && yo.getEmpresa() != null) {
-            convenioRepository.findByEmpresaId(yo.getEmpresa().getId()).stream().filter(c -> Boolean.TRUE.equals(c.getActivo()))
+            convenioApi.findByEmpresaId(yo.getEmpresa().getId()).stream().filter(c -> Boolean.TRUE.equals(c.getActivo()))
                     .forEach(c -> eventos.add(new Evento(c.getFechaFin(), "CONVENIO", "Vence el convenio con la institución",
                             c.getDescripcion(), null)));
-            ofertaRepository.findByEmpresaIdOrderByCreadoEnDesc(yo.getEmpresa().getId()).stream()
+            ofertaApi.findByEmpresaIdOrderByCreadoEnDesc(yo.getEmpresa().getId()).stream()
                     .filter(o -> o.getEstado() == OfertaPractica.Estado.ABIERTA)
                     .forEach(o -> eventos.add(new Evento(o.getCierrePostulacion(), "OFERTA", "Cierra tu oferta: " + o.getTitulo(),
                             null, "ofertas?oferta=" + o.getId())));
@@ -92,14 +92,14 @@ public class CalendarioService {
     }
 
     private void deCoordinacion(Usuario yo, List<Evento> eventos) {
-        solicitudRepository.findAll().stream()
+        solicitudApi.findAll().stream()
                 .filter(s -> s.getEstado() == EstadoSolicitud.EN_CURSO || s.getEstado() == EstadoSolicitud.APROBADA)
                 .forEach(s -> eventos.add(new Evento(s.getFechaFin(), "PRACTICA_FIN", "Termina la práctica de " + s.getEstudiante().getNombre(),
                         s.getEmpresa().getNombre(), "practicas?solicitud=" + s.getId())));
-        convenioRepository.findAll().stream().filter(c -> Boolean.TRUE.equals(c.getActivo()))
+        convenioApi.findAll().stream().filter(c -> Boolean.TRUE.equals(c.getActivo()))
                 .forEach(c -> eventos.add(new Evento(c.getFechaFin(), "CONVENIO", "Vence el convenio con " + c.getEmpresa().getNombre(),
                         c.getDescripcion(), null)));
-        avisoRepository.findByAutorIdOrderByCreadoEnDesc(yo.getId()).stream().filter(a -> a.getFechaLimite() != null)
+        avisoApi.findByAutorIdOrderByCreadoEnDesc(yo.getId()).stream().filter(a -> a.getFechaLimite() != null)
                 .forEach(a -> eventos.add(new Evento(a.getFechaLimite(), "AVISO", a.getTitulo(), "Fecha límite de tu aviso · "
                         + a.getAlcanceDetalle(), "avisos")));
     }
@@ -114,7 +114,7 @@ public class CalendarioService {
         LocalDate lunes = s.getFechaInicio().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
         LocalDate limite = s.getFechaFin().isBefore(LocalDate.now().plusDays(7)) ? s.getFechaFin() : LocalDate.now().plusDays(7);
         Set<LocalDate> informadas = new HashSet<>();
-        informeRepository.findBySolicitudIdOrderBySemanaInicioDesc(s.getId()).forEach(i -> informadas.add(i.getSemanaInicio()));
+        informeApi.findBySolicitudIdOrderBySemanaInicioDesc(s.getId()).forEach(i -> informadas.add(i.getSemanaInicio()));
         for (LocalDate semana = lunes; !semana.isAfter(limite); semana = semana.plusWeeks(1)) {
             if (!informadas.contains(semana)) {
                 eventos.add(new Evento(semana.plusDays(4), "INFORME", "Informe semanal pendiente",

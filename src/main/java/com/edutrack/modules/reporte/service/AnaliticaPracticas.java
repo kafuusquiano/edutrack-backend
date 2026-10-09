@@ -2,20 +2,20 @@ package com.edutrack.modules.reporte.service;
 // Indicadores para la coordinación: estudiantes en riesgo (con motivo), resumen por carrera y por empresa
 import com.edutrack.modules.evaluacion.entity.Evaluacion;
 import com.edutrack.modules.evaluacion.entity.TipoEvaluacion;
-import com.edutrack.modules.evaluacion.repository.EvaluacionRepository;
+import com.edutrack.modules.evaluacion.api.EvaluacionApi;
 import com.edutrack.modules.horas.entity.EstadoHoras;
 import com.edutrack.modules.horas.entity.RegistroHoras;
-import com.edutrack.modules.horas.repository.RegistroHorasRepository;
+import com.edutrack.modules.horas.api.RegistroHorasApi;
 import com.edutrack.modules.institucion.service.InstitucionService;
 import com.edutrack.modules.seguimiento.entity.PlanPractica;
-import com.edutrack.modules.seguimiento.repository.InformeSemanalRepository;
-import com.edutrack.modules.seguimiento.repository.PlanPracticaRepository;
+import com.edutrack.modules.seguimiento.api.InformeSemanalApi;
+import com.edutrack.modules.seguimiento.api.PlanPracticaApi;
 import com.edutrack.modules.solicitud.entity.EstadoSolicitud;
 import com.edutrack.modules.solicitud.entity.Solicitud;
-import com.edutrack.modules.solicitud.repository.SolicitudRepository;
+import com.edutrack.modules.solicitud.api.SolicitudApi;
 import com.edutrack.modules.usuario.entity.Rol;
 import com.edutrack.modules.usuario.entity.Usuario;
-import com.edutrack.modules.usuario.repository.UsuarioRepository;
+import com.edutrack.modules.usuario.api.UsuarioApi;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -33,12 +33,12 @@ public class AnaliticaPracticas {
     private static final double UMBRAL_ATRASO = 0.7;
     private static final int DIAS_GRACIA = 14;
 
-    private final SolicitudRepository      solicitudRepository;
-    private final RegistroHorasRepository  horasRepository;
-    private final EvaluacionRepository     evaluacionRepository;
-    private final PlanPracticaRepository   planRepository;
-    private final InformeSemanalRepository informeRepository;
-    private final UsuarioRepository        usuarioRepository;
+    private final SolicitudApi      solicitudApi;
+    private final RegistroHorasApi  horasApi;
+    private final EvaluacionApi     evaluacionApi;
+    private final PlanPracticaApi   planApi;
+    private final InformeSemanalApi informeApi;
+    private final UsuarioApi        usuarioApi;
     private final InstitucionService       institucionService;
 
     /**
@@ -48,14 +48,14 @@ public class AnaliticaPracticas {
     public List<Map<String, Object>> enRiesgo() {
         LocalDate hoy = LocalDate.now();
         Map<Long, Integer> sinRevisar = new HashMap<>();
-        for (RegistroHoras r : horasRepository.findByEstadoAndCreadoEnBefore(EstadoHoras.PENDIENTE, LocalDateTime.now().minusDays(7))) {
+        for (RegistroHoras r : horasApi.findByEstadoAndCreadoEnBefore(EstadoHoras.PENDIENTE, LocalDateTime.now().minusDays(7))) {
             sinRevisar.merge(r.getSolicitud().getId(), r.getHoras(), Integer::sum);
         }
         List<Map<String, Object>> resultado = new ArrayList<>();
-        for (Solicitud s : solicitudRepository.findAll()) {
+        for (Solicitud s : solicitudApi.findAll()) {
             if (s.getEstado() != EstadoSolicitud.EN_CURSO && s.getEstado() != EstadoSolicitud.APROBADA) continue;
             int requeridas = institucionService.getHorasRequeridas(s.getInstitucionId());
-            int aprobadas = horasRepository.sumHorasAprobadas(s.getId());
+            int aprobadas = horasApi.sumHorasAprobadas(s.getId());
             List<String> motivos = new ArrayList<>();
 
             long totalDias = Math.max(1, ChronoUnit.DAYS.between(s.getFechaInicio(), s.getFechaFin()));
@@ -73,11 +73,11 @@ public class AnaliticaPracticas {
                 motivos.add(sinRevisar.get(s.getId()) + " horas sin revisar desde hace más de una semana");
             }
             if (s.getEstado() == EstadoSolicitud.EN_CURSO && transcurridos >= 21) {
-                boolean planAprobado = planRepository.findBySolicitudId(s.getId())
+                boolean planAprobado = planApi.findBySolicitudId(s.getId())
                         .map(p -> p.getEstado() == PlanPractica.Estado.APROBADO).orElse(false);
                 if (!planAprobado) motivos.add("Sin plan de prácticas aprobado");
                 long semanas = transcurridos / 7;
-                long informes = informeRepository.countBySolicitudId(s.getId());
+                long informes = informeApi.countBySolicitudId(s.getId());
                 if (semanas >= 3 && informes < semanas - 2) motivos.add("Faltan informes semanales (" + informes + " de " + semanas + ")");
             }
             if (motivos.isEmpty()) continue;
@@ -102,9 +102,9 @@ public class AnaliticaPracticas {
 
     /** Por carrera: estudiantes, prácticas y desempeño. */
     public List<Map<String, Object>> porCarrera() {
-        Map<String, List<Usuario>> estudiantes = usuarioRepository.findByRolAndActivoTrueOrderByNombre(Rol.ESTUDIANTE).stream()
+        Map<String, List<Usuario>> estudiantes = usuarioApi.findByRolAndActivoTrueOrderByNombre(Rol.ESTUDIANTE).stream()
                 .collect(Collectors.groupingBy(u -> Optional.ofNullable(u.getCarrera()).orElse("Sin carrera")));
-        Map<String, List<Solicitud>> practicas = solicitudRepository.findAll().stream()
+        Map<String, List<Solicitud>> practicas = solicitudApi.findAll().stream()
                 .collect(Collectors.groupingBy(s -> Optional.ofNullable(s.getEstudiante().getCarrera()).orElse("Sin carrera")));
         Set<String> carreras = new TreeSet<>(estudiantes.keySet());
         carreras.addAll(practicas.keySet());
@@ -119,7 +119,7 @@ public class AnaliticaPracticas {
             f.put("practicas", lista.size());
             f.put("enCurso", lista.stream().filter(s -> s.getEstado() == EstadoSolicitud.EN_CURSO).count());
             f.put("finalizadas", finalizadas.size());
-            f.put("horasPromedioFinalizadas", promedio(finalizadas.stream().map(s -> (double) horasRepository.sumHorasAprobadas(s.getId())).toList()));
+            f.put("horasPromedioFinalizadas", promedio(finalizadas.stream().map(s -> (double) horasApi.sumHorasAprobadas(s.getId())).toList()));
             f.put("evaluacionPromedio", promedio(evaluaciones(lista, TipoEvaluacion.EMPRESA_A_ESTUDIANTE).stream()
                     .map(Evaluacion::getPuntajePromedio).toList()));
             filas.add(f);
@@ -129,7 +129,7 @@ public class AnaliticaPracticas {
 
     /** Por empresa: practicantes, evaluaciones en ambos sentidos y NPS de los estudiantes. */
     public List<Map<String, Object>> porEmpresa() {
-        Map<Long, List<Solicitud>> porEmpresa = solicitudRepository.findAll().stream()
+        Map<Long, List<Solicitud>> porEmpresa = solicitudApi.findAll().stream()
                 .collect(Collectors.groupingBy(s -> s.getEmpresa().getId()));
         List<Map<String, Object>> filas = new ArrayList<>();
         for (List<Solicitud> lista : porEmpresa.values()) {
@@ -153,7 +153,7 @@ public class AnaliticaPracticas {
     }
 
     private List<Evaluacion> evaluaciones(List<Solicitud> practicas, TipoEvaluacion tipo) {
-        return practicas.stream().map(s -> evaluacionRepository.findBySolicitudIdAndTipo(s.getId(), tipo))
+        return practicas.stream().map(s -> evaluacionApi.findBySolicitudIdAndTipo(s.getId(), tipo))
                 .flatMap(Optional::stream).toList();
     }
 

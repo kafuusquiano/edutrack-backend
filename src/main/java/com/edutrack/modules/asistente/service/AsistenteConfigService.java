@@ -3,7 +3,7 @@ package com.edutrack.modules.asistente.service;
 import com.edutrack.modules.asistente.dto.AsistenteConfigDTO;
 import com.edutrack.modules.asistente.entity.AsistenteConfig;
 import com.edutrack.modules.asistente.repository.AsistenteConfigRepository;
-import com.edutrack.modules.usuario.repository.UsuarioRepository;
+import com.edutrack.modules.usuario.api.UsuarioApi;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -13,13 +13,13 @@ import org.springframework.transaction.annotation.Transactional;
 public class AsistenteConfigService {
 
     private final AsistenteConfigRepository configRepository;
-    private final UsuarioRepository         usuarioRepository;
+    private final UsuarioApi         usuarioApi;
 
     @Transactional
     public AsistenteConfig getOrCreate(String email) {
         return configRepository.findByUsuarioEmail(email)
                 .orElseGet(() -> {
-                    var usuario = usuarioRepository.findByEmail(email)
+                    var usuario = usuarioApi.findByEmail(email)
                             .orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
                     return configRepository.save(
                         AsistenteConfig.builder().usuario(usuario).build()

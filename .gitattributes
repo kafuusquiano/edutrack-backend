@@ -1,0 +1,2 @@
+# Los scripts de bash deben conservar LF (con CRLF fallan al ejecutarse)
+*.sh text eol=lf

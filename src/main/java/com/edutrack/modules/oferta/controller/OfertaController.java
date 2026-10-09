@@ -1,6 +1,6 @@
 package com.edutrack.modules.oferta.controller;
 // Ofertas de prácticas (los permisos por rol los verifica OfertaService)
-import com.edutrack.common.response.ApiResponse;
+import com.edutrack.shared.response.ApiResponse;
 import com.edutrack.modules.oferta.dto.OfertaDTO;
 import com.edutrack.modules.oferta.dto.OfertaRequest;
 import com.edutrack.modules.oferta.service.OfertaService;

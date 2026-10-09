@@ -1,6 +1,6 @@
 package com.edutrack.modules.seguimiento.controller;
 // Plan de prácticas y bitácora semanal (los permisos por práctica los verifica SeguimientoService)
-import com.edutrack.common.response.ApiResponse;
+import com.edutrack.shared.response.ApiResponse;
 import com.edutrack.modules.seguimiento.dto.*;
 import com.edutrack.modules.seguimiento.service.SeguimientoService;
 import jakarta.validation.Valid;

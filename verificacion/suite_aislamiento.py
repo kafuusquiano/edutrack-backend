@@ -1,5 +1,5 @@
 """Multi-institución: una institución nunca ve ni modifica datos de otra (punto 1)."""
-from comun import crear_institucion_prueba, llamar, login
+from comun import crear_institucion_prueba, llamar, login, sql
 
 NOMBRE = "aislamiento"
 
@@ -21,7 +21,9 @@ def ejecutar(r):
     r.seccion("Login y datos de la institución")
     r.check("login coordinador DEMO", 200, st_d)
     r.check("login coordinador PRUEBA", 200, st_p)
-    r.check("UserInfo DEMO trae su institución", ("Institución Demo", 480),
+    # Las horas de DEMO se pueden cambiar desde el panel: se comparan con la base, no con un valor fijo
+    horas_demo = int(sql("SELECT horas_requeridas FROM instituciones WHERE codigo = 'DEMO'"))
+    r.check("UserInfo DEMO trae su institución", ("Institución Demo", horas_demo),
             (u_demo.get("institucionNombre"), u_demo.get("horasRequeridas")))
     r.check("UserInfo PRUEBA trae su institución", ("Universidad Prueba", 360),
             (u_prueba.get("institucionNombre"), u_prueba.get("horasRequeridas")))

@@ -1,15 +1,16 @@
 package com.edutrack.modules.documento.service;
 
-import com.edutrack.common.exception.BadRequestException;
-import com.edutrack.common.exception.ResourceNotFoundException;
-import com.edutrack.common.response.ArchivoDescargable;
-import com.edutrack.common.service.AlmacenamientoArchivos;
-import com.edutrack.common.service.AlmacenamientoArchivos.TipoArchivo;
+import com.edutrack.shared.exception.BadRequestException;
+import org.springframework.transaction.annotation.Transactional;
+import com.edutrack.shared.exception.ResourceNotFoundException;
+import com.edutrack.shared.response.ArchivoDescargable;
+import com.edutrack.shared.service.AlmacenamientoArchivos;
+import com.edutrack.shared.service.AlmacenamientoArchivos.TipoArchivo;
 import com.edutrack.modules.documento.dto.DocumentoDTO;
 import com.edutrack.modules.documento.entity.Documento;
 import com.edutrack.modules.documento.entity.TipoDocumento;
 import com.edutrack.modules.documento.repository.DocumentoRepository;
-import com.edutrack.modules.solicitud.repository.SolicitudRepository;
+import com.edutrack.modules.solicitud.api.SolicitudApi;
 import com.edutrack.security.ControlAcceso;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -19,6 +20,9 @@ import org.springframework.web.multipart.MultipartFile;
 import java.util.List;
 import java.util.Set;
 
+// Cada operación es atómica: si un paso falla (p. ej. al emitir la constancia o notificar),
+// no quedan cambios a medias en la base de datos
+@Transactional
 @Service
 @RequiredArgsConstructor
 @Slf4j
@@ -28,19 +32,19 @@ public class DocumentoService {
     private static final Set<TipoArchivo> FORMATOS = Set.of(TipoArchivo.PDF, TipoArchivo.JPG, TipoArchivo.PNG);
 
     private final DocumentoRepository    documentoRepository;
-    private final SolicitudRepository    solicitudRepository;
+    private final SolicitudApi    solicitudApi;
     private final AlmacenamientoArchivos almacenamiento;
     private final ControlAcceso          controlAcceso;
 
     public List<DocumentoDTO> getBySolicitud(Long solicitudId) {
-        controlAcceso.verificarLectura(solicitudRepository.findById(solicitudId)
+        controlAcceso.verificarLectura(solicitudApi.findById(solicitudId)
                 .orElseThrow(() -> new ResourceNotFoundException("Solicitud no encontrada")));
         return documentoRepository.findBySolicitudId(solicitudId).stream().map(DocumentoDTO::de).toList();
     }
 
     /** Sube el documento como privado (sin URL pública), solo PDF/JPG/PNG de hasta 10 MB. */
     public DocumentoDTO subirDocumento(MultipartFile archivo, Long solicitudId, String tipoStr) {
-        var solicitud = solicitudRepository.findById(solicitudId)
+        var solicitud = solicitudApi.findById(solicitudId)
                 .orElseThrow(() -> new ResourceNotFoundException("Solicitud no encontrada"));
         controlAcceso.verificarEstudianteDe(solicitud);
 

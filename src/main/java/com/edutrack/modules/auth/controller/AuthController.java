@@ -1,6 +1,6 @@
 package com.edutrack.modules.auth.controller;
 
-import com.edutrack.common.response.ApiResponse;
+import com.edutrack.shared.response.ApiResponse;
 import com.edutrack.modules.auth.dto.*;
 import com.edutrack.modules.auth.service.AuthService;
 import jakarta.validation.Valid;

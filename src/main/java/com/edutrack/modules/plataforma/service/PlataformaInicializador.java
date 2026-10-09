@@ -1,10 +1,10 @@
 package com.edutrack.modules.plataforma.service;
 // Crea la primera cuenta de plataforma al arrancar, si no existe ninguna y está configurada
-import com.edutrack.modules.auth.service.InvitacionService;
-import com.edutrack.modules.institucion.repository.InstitucionRepository;
+import com.edutrack.modules.usuario.service.InvitacionService;
+import com.edutrack.modules.institucion.api.InstitucionApi;
 import com.edutrack.modules.usuario.entity.Rol;
 import com.edutrack.modules.usuario.entity.Usuario;
-import com.edutrack.modules.usuario.repository.UsuarioRepository;
+import com.edutrack.modules.usuario.api.UsuarioApi;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -23,8 +23,8 @@ import org.springframework.stereotype.Component;
 @Slf4j
 public class PlataformaInicializador implements ApplicationRunner {
 
-    private final UsuarioRepository     usuarioRepository;
-    private final InstitucionRepository institucionRepository;
+    private final UsuarioApi     usuarioApi;
+    private final InstitucionApi institucionApi;
     private final InvitacionService     invitacionService;
     private final PasswordEncoder       passwordEncoder;
 
@@ -39,13 +39,13 @@ public class PlataformaInicializador implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
-        if (email == null || email.isBlank() || !usuarioRepository.findByRol(Rol.PLATAFORMA).isEmpty()) return;
-        var institucion = institucionRepository.findFirstByEsPlataformaTrue().orElse(null);
+        if (email == null || email.isBlank() || !usuarioApi.findByRol(Rol.PLATAFORMA).isEmpty()) return;
+        var institucion = institucionApi.findFirstByEsPlataformaTrue().orElse(null);
         if (institucion == null) {
             log.warn("No existe la institución interna de la plataforma (migración V11)");
             return;
         }
-        if (usuarioRepository.existsByEmail(email.trim().toLowerCase())) {
+        if (usuarioApi.existsByEmail(email.trim().toLowerCase())) {
             log.warn("PLATAFORMA_ADMIN_EMAIL ya pertenece a otra cuenta: no se creó la cuenta de plataforma");
             return;
         }
@@ -56,7 +56,7 @@ public class PlataformaInicializador implements ApplicationRunner {
                     .rol(Rol.PLATAFORMA).activo(true).emailVerificado(true).dosFactores(false).proveedor("LOCAL")
                     .build();
             u.setInstitucionId(institucion.getId());
-            usuarioRepository.save(u);
+            usuarioApi.save(u);
             log.info("Cuenta de plataforma creada (activa)");
         } else {
             invitacionService.invitar(nombre, email, Rol.PLATAFORMA, null, "EduTrack", institucion.getId());

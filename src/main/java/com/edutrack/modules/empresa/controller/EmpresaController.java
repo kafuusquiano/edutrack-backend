@@ -1,15 +1,15 @@
 package com.edutrack.modules.empresa.controller;
 // Endpoints CRUD de empresas
 
-import com.edutrack.common.exception.ResourceNotFoundException;
+import com.edutrack.shared.exception.ResourceNotFoundException;
+import com.edutrack.security.ControlAcceso;
 import com.edutrack.modules.empresa.dto.MiembroEmpresaDTO;
 import com.edutrack.modules.auth.dto.InvitacionRequestDTO;
-import com.edutrack.common.response.ApiResponse;
+import com.edutrack.shared.response.ApiResponse;
 import com.edutrack.modules.empresa.dto.EmpresaDTO;
 import com.edutrack.modules.empresa.dto.EmpresaRequestDTO;
 import com.edutrack.modules.empresa.service.EmpresaService;
 import com.edutrack.modules.usuario.entity.Usuario;
-import com.edutrack.modules.usuario.repository.UsuarioRepository;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -26,7 +26,7 @@ import java.util.List;
 public class EmpresaController {
 
     private final EmpresaService    empresaService;
-    private final UsuarioRepository usuarioRepository;
+    private final ControlAcceso controlAcceso;
 
     @GetMapping
     public ResponseEntity<ApiResponse<List<EmpresaDTO>>> getAll() {
@@ -101,9 +101,8 @@ public class EmpresaController {
         return ResponseEntity.ok(ApiResponse.ok("Empresa eliminada", null));
     }
 
+    // El usuario autenticado ya está cargado por el filtro JWT: no hace falta volver a buscarlo
     private Long usuarioId(UserDetails userDetails) {
-        Usuario usuario = usuarioRepository.findByEmail(userDetails.getUsername())
-                .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado"));
-        return usuario.getId();
+        return controlAcceso.actual().getId();
     }
 }

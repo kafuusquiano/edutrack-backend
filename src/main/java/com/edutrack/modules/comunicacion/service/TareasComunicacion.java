@@ -1,6 +1,6 @@
 package com.edutrack.modules.comunicacion.service;
 // Tareas programadas de comunicación: resumen por correo de mensajes sin leer y retención de datos
-import com.edutrack.common.service.EmailService;
+import com.edutrack.shared.service.EmailService;
 import com.edutrack.modules.comunicacion.entity.CanalConversacion;
 import com.edutrack.modules.comunicacion.entity.Conversacion;
 import com.edutrack.modules.comunicacion.entity.ConversacionLectura;
@@ -9,7 +9,7 @@ import com.edutrack.modules.comunicacion.repository.AvisoRepository;
 import com.edutrack.modules.comunicacion.repository.ConversacionLecturaRepository;
 import com.edutrack.modules.comunicacion.repository.ConversacionRepository;
 import com.edutrack.modules.comunicacion.repository.MensajeRepository;
-import com.edutrack.modules.notificacion.repository.NotificacionRepository;
+import com.edutrack.modules.notificacion.api.NotificacionApi;
 import com.edutrack.modules.solicitud.entity.Solicitud;
 import com.edutrack.modules.usuario.entity.Usuario;
 import lombok.RequiredArgsConstructor;
@@ -41,7 +41,7 @@ public class TareasComunicacion {
     private final AdjuntoService                adjuntoService;
     private final AvisoRepository               avisoRepository;
     private final AvisoService                  avisoService;
-    private final NotificacionRepository        notificacionRepository;
+    private final NotificacionApi        notificacionApi;
     private final EmailService                  emailService;
     private final ReglasConversacion            reglas;
 
@@ -99,7 +99,7 @@ public class TareasComunicacion {
             avisos++;
         }
 
-        notificacionRepository.deleteByLeidaTrueAndCreadoEnBefore(LocalDateTime.now().minusDays(DIAS_NOTIFICACIONES_LEIDAS));
+        notificacionApi.deleteByLeidaTrueAndCreadoEnBefore(LocalDateTime.now().minusDays(DIAS_NOTIFICACIONES_LEIDAS));
         if (conversaciones + avisos > 0) {
             log.info("Retención: {} conversaciones y {} avisos eliminados", conversaciones, avisos);
         }

@@ -1,6 +1,6 @@
 package com.edutrack.security;
 
-import com.edutrack.common.exception.UnauthorizedException;
+import com.edutrack.shared.exception.UnauthorizedException;
 import com.edutrack.modules.empresa.entity.Empresa;
 import com.edutrack.modules.solicitud.entity.Solicitud;
 import com.edutrack.modules.usuario.entity.Rol;
@@ -30,10 +30,6 @@ public class ControlAcceso {
     public Rol rolActualONull() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         return (auth != null && auth.getPrincipal() instanceof Usuario u) ? u.getRol() : null;
-    }
-
-    public boolean esRol(Rol rol) {
-        return actual().getRol() == rol;
     }
 
     public boolean esCoordinacion() {

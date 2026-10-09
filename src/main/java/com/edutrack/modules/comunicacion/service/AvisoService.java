@@ -1,9 +1,9 @@
 package com.edutrack.modules.comunicacion.service;
 // Bandeja de avisos: coordinación, empresa o supervisor escriben a sus estudiantes, con adjuntos y confirmación de lectura
-import com.edutrack.common.exception.BadRequestException;
-import com.edutrack.common.exception.ResourceNotFoundException;
-import com.edutrack.common.exception.UnauthorizedException;
-import com.edutrack.common.service.EmailService;
+import com.edutrack.shared.exception.BadRequestException;
+import com.edutrack.shared.exception.ResourceNotFoundException;
+import com.edutrack.shared.exception.UnauthorizedException;
+import com.edutrack.shared.service.EmailService;
 import com.edutrack.modules.comunicacion.dto.AdjuntoDTO;
 import com.edutrack.modules.comunicacion.dto.AvisoDTO;
 import com.edutrack.modules.comunicacion.dto.AvisoRequest;
@@ -13,18 +13,18 @@ import com.edutrack.modules.comunicacion.entity.Adjunto;
 import com.edutrack.modules.comunicacion.entity.AlcanceAviso;
 import com.edutrack.modules.comunicacion.entity.Aviso;
 import com.edutrack.modules.comunicacion.entity.AvisoDestinatario;
-import com.edutrack.modules.comunicacion.realtime.EventosTiempoReal;
+import com.edutrack.shared.realtime.EventosTiempoReal;
 import com.edutrack.modules.comunicacion.repository.AdjuntoRepository;
 import com.edutrack.modules.comunicacion.repository.AvisoDestinatarioRepository;
 import com.edutrack.modules.comunicacion.repository.AvisoRepository;
-import com.edutrack.modules.notificacion.repository.NotificacionRepository;
+import com.edutrack.modules.notificacion.api.NotificacionApi;
 import com.edutrack.modules.notificacion.service.NotificacionService;
 import com.edutrack.modules.solicitud.entity.EstadoSolicitud;
 import com.edutrack.modules.solicitud.entity.Solicitud;
-import com.edutrack.modules.solicitud.repository.SolicitudRepository;
+import com.edutrack.modules.solicitud.api.SolicitudApi;
 import com.edutrack.modules.usuario.entity.Rol;
 import com.edutrack.modules.usuario.entity.Usuario;
-import com.edutrack.modules.usuario.repository.UsuarioRepository;
+import com.edutrack.modules.usuario.api.UsuarioApi;
 import com.edutrack.security.ControlAcceso;
 import com.edutrack.security.LimitadorIntentos;
 import lombok.RequiredArgsConstructor;
@@ -51,10 +51,10 @@ public class AvisoService {
     private final AvisoDestinatarioRepository destinatarioRepository;
     private final AdjuntoRepository           adjuntoRepository;
     private final AdjuntoService              adjuntoService;
-    private final UsuarioRepository           usuarioRepository;
-    private final SolicitudRepository         solicitudRepository;
+    private final UsuarioApi           usuarioApi;
+    private final SolicitudApi         solicitudApi;
     private final NotificacionService         notificacionService;
-    private final NotificacionRepository      notificacionRepository;
+    private final NotificacionApi      notificacionApi;
     private final EmailService                emailService;
     private final EventosTiempoReal           eventos;
     private final LimitadorIntentos           limitador;
@@ -183,7 +183,7 @@ public class AvisoService {
 
     private void borrar(Aviso aviso) {
         adjuntoService.eliminar(adjuntoRepository.findByAvisoId(aviso.getId()));
-        notificacionRepository.deleteByEnlace(enlace(aviso.getId()));
+        notificacionApi.deleteByEnlace(enlace(aviso.getId()));
         destinatarioRepository.deleteAll(destinatarioRepository.findByAvisoIdOrderByUsuarioNombre(aviso.getId()));
         avisoRepository.delete(aviso);
     }
@@ -210,9 +210,9 @@ public class AvisoService {
             d.setLeidoEn(LocalDateTime.now());
             destinatarioRepository.save(d);
         }
-        var notificaciones = notificacionRepository.findByUsuarioIdAndEnlaceAndLeidaFalse(d.getUsuario().getId(), enlace(avisoId));
+        var notificaciones = notificacionApi.findByUsuarioIdAndEnlaceAndLeidaFalse(d.getUsuario().getId(), enlace(avisoId));
         notificaciones.forEach(n -> n.setLeida(true));
-        notificacionRepository.saveAll(notificaciones);
+        notificacionApi.saveAll(notificaciones);
     }
 
     /** El estudiante marca como hecho (o deshace) lo que pedía el aviso. */
@@ -246,12 +246,12 @@ public class AvisoService {
     private List<Usuario> estudiantesPosibles(Usuario u) {
         if (u.getRol() == null) return List.of();
         if (u.getRol().esCoordinacion()) {
-            return usuarioRepository.findByRolAndActivoTrueOrderByNombre(Rol.ESTUDIANTE).stream()
+            return usuarioApi.findByRolAndActivoTrueOrderByNombre(Rol.ESTUDIANTE).stream()
                     .filter(e -> Boolean.TRUE.equals(e.getEmailVerificado())).toList();
         }
         List<Solicitud> practicas = switch (u.getRol()) {
-            case EMPRESA -> u.getEmpresa() == null ? List.of() : solicitudRepository.findByEmpresaId(u.getEmpresa().getId());
-            case SUPERVISOR_EMPRESA -> solicitudRepository.findBySupervisorId(u.getId());
+            case EMPRESA -> u.getEmpresa() == null ? List.of() : solicitudApi.findByEmpresaId(u.getEmpresa().getId());
+            case SUPERVISOR_EMPRESA -> solicitudApi.findBySupervisorId(u.getId());
             default -> List.of();
         };
         Map<Long, Usuario> unicos = new TreeMap<>();

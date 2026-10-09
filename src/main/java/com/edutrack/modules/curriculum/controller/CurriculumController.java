@@ -1,6 +1,6 @@
 package com.edutrack.modules.curriculum.controller;
 // Endpoints del CV del estudiante y del directorio de talento
-import com.edutrack.common.response.ApiResponse;
+import com.edutrack.shared.response.ApiResponse;
 import com.edutrack.modules.curriculum.dto.CurriculumDTO;
 import com.edutrack.modules.curriculum.dto.TalentoDTO;
 import com.edutrack.modules.curriculum.service.CurriculumService;

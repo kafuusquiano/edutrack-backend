@@ -1,17 +1,17 @@
 package com.edutrack.modules.plataforma.service;
 // Panel de plataforma: alta, edición y suspensión de instituciones y su primer administrador.
 // La sesión de la plataforma no tiene institución en contexto (ve todas), pero aquí solo se leen cifras agregadas.
-import com.edutrack.common.exception.BadRequestException;
-import com.edutrack.common.exception.ResourceNotFoundException;
+import com.edutrack.shared.exception.BadRequestException;
+import com.edutrack.shared.exception.ResourceNotFoundException;
 import com.edutrack.modules.auditoria.service.AuditoriaService;
-import com.edutrack.modules.auth.service.InvitacionService;
+import com.edutrack.modules.usuario.service.InvitacionService;
 import com.edutrack.modules.institucion.entity.Institucion;
-import com.edutrack.modules.institucion.repository.InstitucionRepository;
+import com.edutrack.modules.institucion.api.InstitucionApi;
 import com.edutrack.modules.plataforma.dto.InstitucionPlataformaDTO;
 import com.edutrack.modules.plataforma.dto.InstitucionRequest;
 import com.edutrack.modules.usuario.entity.Rol;
 import com.edutrack.modules.usuario.entity.Usuario;
-import com.edutrack.modules.usuario.repository.UsuarioRepository;
+import com.edutrack.modules.usuario.api.UsuarioApi;
 import com.edutrack.security.ControlAcceso;
 import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
@@ -29,15 +29,15 @@ public class PlataformaService {
 
     private static final String QUIEN_INVITA = "EduTrack";
 
-    private final InstitucionRepository institucionRepository;
-    private final UsuarioRepository     usuarioRepository;
+    private final InstitucionApi institucionApi;
+    private final UsuarioApi     usuarioApi;
     private final InvitacionService     invitacionService;
     private final AuditoriaService      auditoriaService;
     private final ControlAcceso         controlAcceso;
     private final EntityManager         em;
 
     public List<InstitucionPlataformaDTO> listar() {
-        List<Institucion> instituciones = institucionRepository.findByEsPlataformaFalseOrderByCreadoEnDesc();
+        List<Institucion> instituciones = institucionApi.findByEsPlataformaFalseOrderByCreadoEnDesc();
         Map<Long, Map<String, Long>> usuarios = agrupar(em.createQuery(
                 "select u.institucionId, u.rol, count(u) from Usuario u where u.activo = true and u.eliminadoEn is null "
                         + "group by u.institucionId, u.rol", Object[].class).getResultList());
@@ -50,7 +50,7 @@ public class PlataformaService {
             actividad.put((Long) f[0], (LocalDateTime) f[1]);
         }
         Map<Long, List<InstitucionPlataformaDTO.Administrador>> admins = new HashMap<>();
-        for (Usuario u : usuarioRepository.findByRol(Rol.ADMIN_INSTITUCION)) {
+        for (Usuario u : usuarioApi.findByRol(Rol.ADMIN_INSTITUCION)) {
             if (u.getEliminadoEn() != null) continue;
             admins.computeIfAbsent(u.getInstitucionId(), k -> new ArrayList<>()).add(new InstitucionPlataformaDTO.Administrador(
                     u.getId(), u.getNombre(), u.getEmail(), InvitacionService.esPendiente(u)));
@@ -89,11 +89,11 @@ public class PlataformaService {
             throw new BadRequestException("Indica el nombre y el correo del administrador de la institución");
         }
         String codigo = req.getCodigo().trim().toUpperCase(Locale.ROOT);
-        if (institucionRepository.existsByCodigoIgnoreCase(codigo)) throw new BadRequestException("Ya existe una institución con ese código");
-        if (usuarioRepository.existsByEmail(req.getAdminEmail().trim().toLowerCase())) {
+        if (institucionApi.existsByCodigoIgnoreCase(codigo)) throw new BadRequestException("Ya existe una institución con ese código");
+        if (usuarioApi.existsByEmail(req.getAdminEmail().trim().toLowerCase())) {
             throw new BadRequestException("Ya existe una cuenta con el correo del administrador");
         }
-        Institucion institucion = institucionRepository.save(Institucion.builder()
+        Institucion institucion = institucionApi.save(Institucion.builder()
                 .nombre(req.getNombre().trim())
                 .codigo(codigo)
                 .horasRequeridas(req.getHorasRequeridas())
@@ -113,7 +113,7 @@ public class PlataformaService {
         i.setNombre(req.getNombre().trim());
         i.setHorasRequeridas(req.getHorasRequeridas());
         i.setContactoEmail(limpiar(req.getContactoEmail()));
-        institucionRepository.save(i);
+        institucionApi.save(i);
         registrar("EDITAR_INSTITUCION", "Institución " + i.getCodigo() + " actualizada");
         return buscar(id);
     }
@@ -123,7 +123,7 @@ public class PlataformaService {
     public InstitucionPlataformaDTO cambiarEstado(Long id, boolean activa) {
         Institucion i = cliente(id);
         i.setActiva(activa);
-        institucionRepository.save(i);
+        institucionApi.save(i);
         registrar(activa ? "REACTIVAR_INSTITUCION" : "SUSPENDER_INSTITUCION", "Institución " + i.getCodigo());
         return buscar(id);
     }
@@ -135,7 +135,7 @@ public class PlataformaService {
         if (nombre == null || nombre.isBlank() || email == null || !email.contains("@")) {
             throw new BadRequestException("Indica el nombre y un correo válido");
         }
-        if (usuarioRepository.existsByEmail(email.trim().toLowerCase())) throw new BadRequestException("Ya existe una cuenta con ese correo");
+        if (usuarioApi.existsByEmail(email.trim().toLowerCase())) throw new BadRequestException("Ya existe una cuenta con ese correo");
         invitacionService.invitar(nombre, email, Rol.ADMIN_INSTITUCION, null, QUIEN_INVITA, i.getId());
         registrar("INVITAR_ADMIN", "Nuevo administrador invitado en " + i.getCodigo());
         return buscar(id);
@@ -143,7 +143,7 @@ public class PlataformaService {
 
     @Transactional
     public void reenviarInvitacion(Long usuarioId) {
-        Usuario u = usuarioRepository.findById(usuarioId)
+        Usuario u = usuarioApi.findById(usuarioId)
                 .filter(x -> x.getRol() == Rol.ADMIN_INSTITUCION)
                 .orElseThrow(() -> new ResourceNotFoundException("Administrador no encontrado"));
         invitacionService.reenviar(u, QUIEN_INVITA);
@@ -156,7 +156,7 @@ public class PlataformaService {
 
     /** Las instituciones clientes (la interna de la plataforma no se edita ni se suspende). */
     private Institucion cliente(Long id) {
-        return institucionRepository.findById(id).filter(i -> !Boolean.TRUE.equals(i.getEsPlataforma()))
+        return institucionApi.findById(id).filter(i -> !Boolean.TRUE.equals(i.getEsPlataforma()))
                 .orElseThrow(() -> new ResourceNotFoundException("Institución no encontrada"));
     }
 

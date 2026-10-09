@@ -1,6 +1,6 @@
 package com.edutrack.modules.auditoria.entity;
 // Entidad LogAuditoria (usuario, acción, entidad, fecha, IP)
-import com.edutrack.common.tenant.TenantEntity;
+import com.edutrack.shared.tenant.TenantEntity;
 import jakarta.persistence.*;
 import lombok.*;
 

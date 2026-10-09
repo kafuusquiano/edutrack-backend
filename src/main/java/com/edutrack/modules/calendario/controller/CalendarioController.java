@@ -1,6 +1,6 @@
 package com.edutrack.modules.calendario.controller;
 
-import com.edutrack.common.response.ApiResponse;
+import com.edutrack.shared.response.ApiResponse;
 import com.edutrack.modules.calendario.service.CalendarioService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;

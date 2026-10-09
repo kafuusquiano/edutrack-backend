@@ -1,6 +1,6 @@
 package com.edutrack.modules.asistente.controller;
 
-import com.edutrack.common.response.ApiResponse;
+import com.edutrack.shared.response.ApiResponse;
 import com.edutrack.modules.asistente.dto.ChatRequest;
 import com.edutrack.modules.asistente.dto.ChatResponse;
 import com.edutrack.modules.asistente.service.AsistenteService;

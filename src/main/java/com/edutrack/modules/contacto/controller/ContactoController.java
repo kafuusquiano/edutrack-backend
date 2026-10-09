@@ -1,7 +1,7 @@
 package com.edutrack.modules.contacto.controller;
 // Endpoint público del formulario de contacto de la landing
-import com.edutrack.common.response.ApiResponse;
-import com.edutrack.common.util.IpCliente;
+import com.edutrack.shared.response.ApiResponse;
+import com.edutrack.shared.util.IpCliente;
 import com.edutrack.modules.contacto.dto.ContactoRequestDTO;
 import com.edutrack.modules.contacto.service.ContactoService;
 import jakarta.servlet.http.HttpServletRequest;

@@ -1,6 +1,6 @@
 package com.edutrack.modules.comunicacion.controller;
 // Bandeja de avisos: enviar (coordinación, empresa, supervisor) y recibir (estudiantes)
-import com.edutrack.common.response.ApiResponse;
+import com.edutrack.shared.response.ApiResponse;
 import com.edutrack.modules.comunicacion.dto.AvisoDTO;
 import com.edutrack.modules.comunicacion.dto.AvisoRequest;
 import com.edutrack.modules.comunicacion.dto.DestinatarioDTO;

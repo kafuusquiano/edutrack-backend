@@ -15,9 +15,16 @@ Solo usan la librería estándar de Python 3.10+.
 | `supervisor` | Invitación, activación, asignación y desactivación de supervisores |
 | `admin` | Panel del administrador de institución, invitaciones, configuración y auditoría |
 | `archivos` | Documentos privados en Cloudinary: formato real, acceso por permisos y borrado efectivo. **Usa la cuenta de Cloudinary del `.env`** (sube un PDF mínimo y lo elimina) |
-| `cv` | CV del estudiante: formato, quién puede verlo, directorio de talento, consentimiento, aviso de visita y borrado real. **Usa Cloudinary** |
+| `cv` | CV del estudiante: formato, quién puede verlo, directorio de talento, consentimiento, aviso de visita y borrado real. **Usa Cloudinary**. Si `estudiante1` tiene un CV real, la prueba usa `estudiante2` (nunca borra un CV subido a mano) |
 | `contacto` | Formulario público: validaciones, consentimiento, honeypot y límite de 5 mensajes por hora por IP |
 | `seguridad` | Política de contraseña, máximo 5 intentos por código, límites de login/registro/códigos, respuestas neutras, reemplazo de cuentas sin verificar y cierre de sesiones al cambiar la contraseña |
+| `comunicacion` | Avisos y chat por práctica: destinatarios, canales, adjuntos, edición, documentos pedidos desde el chat y tiempo real (WebSocket) |
+| `ciclo` | Ciclo de la práctica: validación de horas, plan, bitácora semanal, finalización, constancia verificable y su anulación |
+| `plataforma` | Panel del dueño del servicio: instituciones, suspensión (corta sesiones) y aislamiento de datos personales |
+| `ofertas` | Ofertas de prácticas, postulación, cierre automático de otras postulaciones, calendario y reportes |
+| `modulos` | Interruptores `app.modulos.*`: el estado público coincide con lo que responde cada módulo (vale con cualquier configuración) |
+
+Además: [navegador/](navegador/README.md) recorre las 76 pantallas en Chrome real y compara antes/después.
 
 ## Cómo ejecutarlas
 

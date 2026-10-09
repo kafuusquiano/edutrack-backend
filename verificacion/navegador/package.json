@@ -1,0 +1,9 @@
+{
+  "name": "edutrack-verificacion-navegador",
+  "private": true,
+  "type": "module",
+  "description": "Recorrido de EduTrack en Chrome real (usa el Chrome instalado; no descarga navegadores)",
+  "dependencies": {
+    "puppeteer-core": "24.10.0"
+  }
+}

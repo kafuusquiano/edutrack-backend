@@ -1,9 +1,11 @@
 package com.edutrack.modules.seguimiento.service;
-// Recordatorio semanal a quien tiene horas o informes por revisar desde hace días
-import com.edutrack.common.tenant.TenantContext;
+
+import com.edutrack.shared.incidencias.TipoIncidencia;
+import com.edutrack.shared.incidencias.Incidencias;// Recordatorio semanal a quien tiene horas o informes por revisar desde hace días
+import com.edutrack.shared.tenant.TenantContext;
 import com.edutrack.modules.horas.entity.EstadoHoras;
 import com.edutrack.modules.horas.entity.RegistroHoras;
-import com.edutrack.modules.horas.repository.RegistroHorasRepository;
+import com.edutrack.modules.horas.api.RegistroHorasApi;
 import com.edutrack.modules.horas.service.RegistroHorasService;
 import com.edutrack.modules.institucion.entity.Institucion;
 import com.edutrack.modules.institucion.service.InstitucionService;
@@ -28,10 +30,11 @@ public class RecordatoriosSeguimiento {
 
     private static final int DIAS_SIN_REVISAR = 3;
 
-    private final RegistroHorasRepository horasRepository;
+    private final RegistroHorasApi horasApi;
     private final RegistroHorasService    horasService;
     private final InstitucionService      institucionService;
     private final NotificacionService     notificacionService;
+    private final Incidencias incidencias;
 
     /** Lunes a las 9:00. Cada institución por separado: las notificaciones deben quedar en la suya. */
     @Scheduled(cron = "0 0 9 * * MON")
@@ -42,6 +45,8 @@ public class RecordatoriosSeguimiento {
                 recordarHoras();
             } catch (Exception e) {
                 log.error("Recordatorios: error en institución {}: {}", institucion.getCodigo(), e.getMessage());
+                incidencias.registrar(TipoIncidencia.TAREA_PROGRAMADA_FALLIDA, "tarea: recordatorios de seguimiento (" + institucion.getCodigo() + ")",
+                        "TAREA|recordatorios de seguimiento|" + Incidencias.causa(e), e, java.util.Map.of("institucion", institucion.getCodigo()));
             } finally {
                 TenantContext.clear();
             }
@@ -49,7 +54,7 @@ public class RecordatoriosSeguimiento {
     }
 
     private void recordarHoras() {
-        List<RegistroHoras> atrasadas = horasRepository.findByEstadoAndCreadoEnBefore(
+        List<RegistroHoras> atrasadas = horasApi.findByEstadoAndCreadoEnBefore(
                 EstadoHoras.PENDIENTE, LocalDateTime.now().minusDays(DIAS_SIN_REVISAR));
         Map<Solicitud, Integer> porPractica = atrasadas.stream().collect(Collectors.groupingBy(
                 RegistroHoras::getSolicitud, LinkedHashMap::new, Collectors.summingInt(RegistroHoras::getHoras)));

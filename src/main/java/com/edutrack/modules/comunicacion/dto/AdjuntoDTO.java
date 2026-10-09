@@ -1,6 +1,6 @@
 package com.edutrack.modules.comunicacion.dto;
 // Adjunto de un aviso o mensaje: sin publicId ni URL (se descarga por /api/adjuntos/{id}/archivo)
-import com.edutrack.common.service.AlmacenamientoArchivos.TipoArchivo;
+import com.edutrack.shared.service.AlmacenamientoArchivos.TipoArchivo;
 import com.edutrack.modules.comunicacion.entity.Adjunto;
 
 public record AdjuntoDTO(Long id, String nombre, String formato, Long tamanoBytes, boolean esImagen) {

@@ -1,6 +1,6 @@
 package com.edutrack.modules.usuario.controller;
 
-import com.edutrack.common.response.ApiResponse;
+import com.edutrack.shared.response.ApiResponse;
 import org.springframework.security.access.prepost.PreAuthorize;
 import com.edutrack.modules.auth.dto.CambiarPasswordRequest;
 import com.edutrack.modules.usuario.dto.UsuarioDTO;

@@ -3,14 +3,22 @@
 API REST para el Sistema de Gestión de Prácticas Preprofesionales.
 
 ## Stack
-- Java 17 + Spring Boot 3.3
-- Spring Security + JWT
-- Spring Data JPA + MySQL (Railway)
-- Flyway (migraciones)
-- Cloudinary (documentos)
-- JavaMail SMTP (notificaciones)
-- Swagger/OpenAPI
-- Apache POI (reportes Excel)
+- Java 21 + Spring Boot 4.1
+- Spring Security + JWT · WebSocket/STOMP (chat y avisos en tiempo real)
+- Spring Data JPA + MySQL (Railway) · Flyway (migraciones)
+- Cloudinary (archivos privados) · JavaMail SMTP (correo en segundo plano)
+- Gemini (EduBot) · OpenPDF + ZXing (constancias con QR) · Apache POI (Excel)
+- Swagger/OpenAPI (solo en desarrollo) · ArchUnit (reglas de arquitectura)
+
+## Arquitectura
+Monolito modular: `modules/<dominio>` (23 módulos) + `shared/` + `security/` + `config/`. Ningún módulo usa
+repositorios de otro (cada uno publica su API en `modules/<m>/api`), no hay ciclos entre módulos y
+`ArquitecturaTest` lo comprueba en cada `mvn package`. Ver
+[docs/arquitectura/MAPA-MODULOS.md](docs/arquitectura/MAPA-MODULOS.md) y
+[ADR-001](docs/arquitectura/ADR-001-modularizacion-backend.md).
+
+Módulos opcionales (`MODULO_ASISTENTE`, `MODULO_OFERTAS`, `MODULO_CALENDARIO`, `MODULO_MENSAJES`,
+`MODULO_AVISOS`, `MODULO_TALENTO`; `true` por defecto): apagados, sus endpoints responden 404 y el frontend los oculta.
 
 ## Instalación local
 ```bash
@@ -46,7 +54,8 @@ una institución nunca ve datos de otra.
 
 - Por defecto existe **Institución Demo** (código `DEMO`). Quien se registra sin código queda en ella
   (`app.institucion.codigo-por-defecto`, variable `INSTITUCION_POR_DEFECTO`; vacío = código obligatorio).
-- **Dar de alta una universidad nueva** (por ahora vía SQL, hasta tener panel de administración):
+- **Dar de alta una universidad nueva**: desde el panel de plataforma (rol `PLATAFORMA`), que además invita
+  a su primer administrador. Alternativa por SQL:
   ```sql
   INSERT INTO instituciones (nombre, codigo, horas_requeridas, activa, creado_en)
   VALUES ('Universidad Ejemplo', 'UEJEMPLO', 480, b'1', NOW(6));
@@ -66,21 +75,28 @@ una institución nunca ve datos de otra.
 | `SUPERVISOR_EMPRESA` | Invitación de la empresa | Solo las prácticas que tiene asignadas |
 | `COORDINADOR` | Invitación del administrador | Todas las prácticas, convenios y reportes de la institución |
 | `ADMIN_INSTITUCION` | Invitación o SQL (el primero) | Lo del coordinador + cuentas y configuración de la institución |
+| `PLATAFORMA` | Cuenta del dueño del servicio (`PLATAFORMA_ADMIN_EMAIL`) | Solo administra instituciones; sin acceso a sus datos personales |
 
 Qué puede hacer cada rol se define en un solo lugar: `security/RolPermisos.java`.
 Las invitaciones envían un código por correo (48 h, un solo uso); la cuenta se activa en `/activar-cuenta`
 del frontend (`FRONTEND_URL`).
 
 ## Verificación
-Suites que comprueban contra la API real el aislamiento entre instituciones, los permisos por rol,
-la forma de las respuestas y los flujos de supervisores y administradores (152 comprobaciones):
-`python verificacion/verificar.py`. Instrucciones en [verificacion/README.md](verificacion/README.md).
+- **Suites contra la API real** (14 suites, 531 comprobaciones: aislamiento entre instituciones, permisos,
+  seguridad, ciclo de la práctica, comunicación, ofertas, plataforma, módulos...):
+  `python verificacion/verificar.py`. Instrucciones en [verificacion/README.md](verificacion/README.md).
+- **Recorrido en Chrome real** de las 76 pantallas de los 6 roles con comparación antes/después:
+  [verificacion/navegador/README.md](verificacion/navegador/README.md).
+- **Reglas de arquitectura**: `mvn package` (falla si se rompe una frontera entre módulos).
 
 ## Documentación API
-Una vez corriendo: http://localhost:8080/swagger-ui.html
+En desarrollo: http://localhost:8080/swagger-ui.html (desactivada en producción).
 
 ## Despliegue Railway
-Variables de entorno a configurar en Railway:
-DB_URL, DB_USER, DB_PASSWORD, JWT_SECRET,
-CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET,
-MAIL_USERNAME, MAIL_PASSWORD
+Se construye con el `Dockerfile` (Java 21). Variables de entorno:
+- Obligatorias: `DB_URL`, `DB_USER`, `DB_PASSWORD`, `JWT_SECRET`, `CORS_ORIGINS`, `FRONTEND_URL`,
+  `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`,
+  `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `GOOGLE_CLIENT_ID`, `GEMINI_API_KEY`
+- Opcionales: `GEMINI_MODEL`, `MAIL_FROM`, `CONTACTO_EMAIL`, `PLATAFORMA_ADMIN_EMAIL`, `INSTITUCION_POR_DEFECTO`,
+  `JWT_EXPIRATION`, `MODULO_*`, `INCIDENCIAS_ADMIN_EMAIL` (avisos operativos; por defecto
+  `PLATAFORMA_ADMIN_EMAIL`), `MAIL_LOGO_URL`, `MAIL_DEBUG` (solo diagnóstico local: muestra credenciales)

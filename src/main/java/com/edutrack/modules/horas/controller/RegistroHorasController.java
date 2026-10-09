@@ -1,6 +1,6 @@
 package com.edutrack.modules.horas.controller;
 // Endpoints para registrar y consultar horas acumuladas
-import com.edutrack.common.response.ApiResponse;
+import com.edutrack.shared.response.ApiResponse;
 import com.edutrack.modules.horas.entity.EstadoHoras;
 import com.edutrack.modules.horas.dto.RevisionHorasDTO;
 import com.edutrack.modules.horas.dto.RegistroHorasResponseDTO;

@@ -1,7 +1,8 @@
 package com.edutrack.modules.institucion.service;
 // Lógica de negocio de instituciones (clientes de la plataforma)
-import com.edutrack.common.exception.BadRequestException;
-import com.edutrack.common.exception.ResourceNotFoundException;
+import com.edutrack.shared.exception.BadRequestException;
+import org.springframework.transaction.annotation.Transactional;
+import com.edutrack.shared.exception.ResourceNotFoundException;
 import com.edutrack.modules.institucion.entity.Institucion;
 import com.edutrack.modules.institucion.repository.InstitucionRepository;
 import lombok.RequiredArgsConstructor;
@@ -10,6 +11,9 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 
+// Cada operación es atómica: si un paso falla (p. ej. al emitir la constancia o notificar),
+// no quedan cambios a medias en la base de datos
+@Transactional
 @Service
 @RequiredArgsConstructor
 public class InstitucionService {

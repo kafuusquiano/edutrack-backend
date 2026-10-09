@@ -1,6 +1,6 @@
 package com.edutrack.security.jwt;
 // Filtro: valida JWT en cada request y establece contexto
-import com.edutrack.common.tenant.TenantContext;
+import com.edutrack.shared.tenant.TenantContext;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;

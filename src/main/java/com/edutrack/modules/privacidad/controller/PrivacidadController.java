@@ -1,6 +1,6 @@
 package com.edutrack.modules.privacidad.controller;
 // Derechos ARCO del titular: descargar sus datos y eliminar su cuenta
-import com.edutrack.common.response.ApiResponse;
+import com.edutrack.shared.response.ApiResponse;
 import com.edutrack.modules.privacidad.service.PrivacidadService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ContentDisposition;

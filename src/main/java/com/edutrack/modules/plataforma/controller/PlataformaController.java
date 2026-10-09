@@ -1,6 +1,6 @@
 package com.edutrack.modules.plataforma.controller;
 // Panel de plataforma (solo PLATAFORMA_GESTIONAR): instituciones clientes y sus administradores
-import com.edutrack.common.response.ApiResponse;
+import com.edutrack.shared.response.ApiResponse;
 import com.edutrack.modules.plataforma.dto.InstitucionPlataformaDTO;
 import com.edutrack.modules.plataforma.dto.InstitucionRequest;
 import com.edutrack.modules.plataforma.service.PlataformaService;

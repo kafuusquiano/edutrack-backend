@@ -1,9 +1,11 @@
 package com.edutrack.modules.evaluacion.service;
 // Lógica de evaluación empresa→estudiante y estudiante→empresa
-import com.edutrack.common.exception.BadRequestException;
-import com.edutrack.modules.constancia.service.ConstanciaService;
+import com.edutrack.shared.exception.BadRequestException;
+import org.springframework.transaction.annotation.Transactional;
+import com.edutrack.modules.evaluacion.evento.EvaluacionEmpresaRegistrada;
+import org.springframework.context.ApplicationEventPublisher;
 import com.edutrack.modules.evaluacion.dto.EvaluacionResponseDTO;
-import com.edutrack.common.exception.ResourceNotFoundException;
+import com.edutrack.shared.exception.ResourceNotFoundException;
 import com.edutrack.modules.evaluacion.dto.EvaluacionDTO;
 import com.edutrack.modules.evaluacion.entity.Evaluacion;
 import com.edutrack.modules.evaluacion.entity.TipoEvaluacion;
@@ -11,33 +13,36 @@ import com.edutrack.modules.solicitud.entity.EstadoSolicitud;
 import com.edutrack.security.ControlAcceso;
 import com.edutrack.modules.evaluacion.repository.EvaluacionRepository;
 import com.edutrack.modules.solicitud.entity.Solicitud;
-import com.edutrack.modules.solicitud.repository.SolicitudRepository;
+import com.edutrack.modules.solicitud.api.SolicitudApi;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
 import java.util.Map;
 
+// Cada operación es atómica: si un paso falla (p. ej. al emitir la constancia o notificar),
+// no quedan cambios a medias en la base de datos
+@Transactional
 @Service
 @RequiredArgsConstructor
 public class EvaluacionService {
 
     private final EvaluacionRepository evaluacionRepository;
-    private final SolicitudRepository  solicitudRepository;
+    private final SolicitudApi  solicitudApi;
     private final ControlAcceso        controlAcceso;
-    private final ConstanciaService    constanciaService;
+    private final ApplicationEventPublisher eventos;
 
     private static final List<String> CRITERIOS =
             List.of("puntualidad", "responsabilidad", "trabajoEquipo", "conocimientos", "comunicacion");
 
     public List<EvaluacionResponseDTO> getBySolicitud(Long solicitudId) {
-        controlAcceso.verificarLectura(solicitudRepository.findById(solicitudId)
+        controlAcceso.verificarLectura(solicitudApi.findById(solicitudId)
                 .orElseThrow(() -> new ResourceNotFoundException("Solicitud no encontrada")));
         return evaluacionRepository.findBySolicitudId(solicitudId).stream().map(EvaluacionResponseDTO::de).toList();
     }
 
     public EvaluacionResponseDTO create(EvaluacionDTO dto) {
-        Solicitud solicitud = solicitudRepository.findById(dto.getSolicitudId())
+        Solicitud solicitud = solicitudApi.findById(dto.getSolicitudId())
                 .orElseThrow(() -> new ResourceNotFoundException("Solicitud no encontrada"));
 
         // Cada evaluación la emite la parte evaluadora: empresa (o su supervisor asignado) → estudiante, estudiante → empresa
@@ -82,7 +87,7 @@ public class EvaluacionService {
 
         Evaluacion saved = evaluacionRepository.save(evaluacion);
         // La nota de la empresa aparece en la constancia del estudiante
-        if (dto.getTipo() == TipoEvaluacion.EMPRESA_A_ESTUDIANTE) constanciaService.actualizarEvaluacion(solicitud.getId());
+        if (dto.getTipo() == TipoEvaluacion.EMPRESA_A_ESTUDIANTE) eventos.publishEvent(new EvaluacionEmpresaRegistrada(solicitud.getId()));
 
         // Marcar solicitud como evaluada si ambas evaluaciones existen
         List<Evaluacion> evaluaciones = evaluacionRepository.findBySolicitudId(dto.getSolicitudId());
@@ -90,7 +95,7 @@ public class EvaluacionService {
             .anyMatch(e -> e.getTipo().name().equals("ESTUDIANTE_A_EMPRESA"));
         if (estudianteEvaluo) {
             solicitud.setEvaluada(true);
-            solicitudRepository.save(solicitud);
+            solicitudApi.save(solicitud);
         }
 
         return EvaluacionResponseDTO.de(saved);

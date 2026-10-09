@@ -1,8 +1,8 @@
 package com.edutrack.security;
 
-import com.edutrack.common.exception.BadRequestException;
+import com.edutrack.shared.exception.BadRequestException;
 import com.edutrack.modules.usuario.entity.CodigoVerificacion;
-import com.edutrack.modules.usuario.repository.CodigoVerificacionRepository;
+import com.edutrack.modules.usuario.api.CodigoVerificacionApi;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -21,7 +21,7 @@ public class VerificadorCodigos {
 
     public static final int MAX_INTENTOS = 5;
 
-    private final CodigoVerificacionRepository codigoRepo;
+    private final CodigoVerificacionApi codigoApi;
     private final RegistroFallosCodigo         registroFallos;
 
     /**
@@ -29,7 +29,7 @@ public class VerificadorCodigos {
      * @param comoObtenerOtro texto de ayuda para pedir uno nuevo (p. ej. "Solicita uno nuevo.")
      */
     public void validarYConsumir(String email, String tipo, String ingresado, String comoObtenerOtro) {
-        CodigoVerificacion cv = codigoRepo.findTopByEmailAndTipoAndUsadoFalseOrderByIdDesc(email, tipo)
+        CodigoVerificacion cv = codigoApi.findTopByEmailAndTipoAndUsadoFalseOrderByIdDesc(email, tipo)
                 .orElseThrow(() -> new BadRequestException("Código inválido o expirado. " + comoObtenerOtro));
 
         if (LocalDateTime.now().isAfter(cv.getExpiraEn())) {
@@ -45,7 +45,7 @@ public class VerificadorCodigos {
                     : "Código incorrecto. Agotaste los intentos: " + comoObtenerOtro.toLowerCase());
         }
         cv.setUsado(true);
-        codigoRepo.save(cv);
+        codigoApi.save(cv);
     }
 
     // Comparación en tiempo constante: no revela por cuánto difiere el código

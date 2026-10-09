@@ -1,6 +1,6 @@
 package com.edutrack.modules.admin.controller;
 // Endpoints del administrador de la institución
-import com.edutrack.common.response.ApiResponse;
+import com.edutrack.shared.response.ApiResponse;
 import com.edutrack.modules.admin.dto.AdminUsuarioDTO;
 import com.edutrack.modules.admin.dto.InvitarUsuarioDTO;
 import com.edutrack.modules.admin.service.AdminService;

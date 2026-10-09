@@ -2,7 +2,7 @@ package com.edutrack.modules.auditoria.aspect;
 // AOP: intercepta operaciones críticas y guarda log de auditoría
 import com.edutrack.modules.auditoria.entity.LogAuditoria;
 import com.edutrack.modules.usuario.entity.Usuario;
-import com.edutrack.common.util.IpCliente;
+import com.edutrack.shared.util.IpCliente;
 import com.edutrack.modules.auditoria.repository.LogAuditoriaRepository;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;

@@ -1,6 +1,6 @@
 package com.edutrack.modules.auditoria.controller;
 
-import com.edutrack.common.response.ApiResponse;
+import com.edutrack.shared.response.ApiResponse;
 import com.edutrack.modules.auditoria.dto.LogAuditoriaDTO;
 import org.springframework.security.access.prepost.PreAuthorize;
 import com.edutrack.modules.auditoria.entity.LogAuditoria;

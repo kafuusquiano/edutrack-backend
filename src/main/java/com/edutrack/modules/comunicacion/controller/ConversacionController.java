@@ -1,6 +1,6 @@
 package com.edutrack.modules.comunicacion.controller;
 // Chat por práctica (los permisos por canal los verifica ReglasConversacion en el service)
-import com.edutrack.common.response.ApiResponse;
+import com.edutrack.shared.response.ApiResponse;
 import com.edutrack.modules.comunicacion.dto.ConversacionDTO;
 import com.edutrack.modules.comunicacion.dto.EstadoDocumentosDTO;
 import com.edutrack.modules.comunicacion.dto.MensajeDTO;
