@@ -34,4 +34,10 @@ Pruebas puntuales (con `sesiones.json` del último recorrido y el frontend servi
 - `node prueba_especial.mjs modulos` — con el backend arrancado con `--app.modulos.ofertas=false
   --app.modulos.asistente=false`: desaparecen del menú, su ruta lleva al inicio y no hay EduBot flotante.
 
+Capturas para comparar un cambio visual (con el frontend servido en 5173):
+
+- `node capturas.mjs <carpeta>` — 12 pantallas clave en 1366 y 375 px, sin animaciones. Avisa si una pantalla
+  terminó en otra URL (sesión caducada: los tokens de `sesiones.json` duran 24 h; vuelve a correr `recorrido.sh`)
+  y si algún elemento se sale de la pantalla (la app recorta el desborde, así que se mide elemento por elemento).
+
 `sesiones.json` contiene tokens de prueba: está en `.gitignore`.
