@@ -39,7 +39,7 @@ class VistaPreviaCorreosTest {
             public void send(MimeMessage mensaje) {
                 try {
                     mensaje.saveChanges();  // fija los Content-Type de cada parte
-                    correos.put(actual[0], new String[]{mensaje.getSubject(), html(mensaje)});
+                    correos.put(actual[0], new String[]{mensaje.getSubject(), html(mensaje), texto(mensaje)});
                 } catch (Exception e) {
                     throw new IllegalStateException(e);
                 }
@@ -96,6 +96,17 @@ class VistaPreviaCorreosTest {
         Files.writeString(carpeta.resolve("index.html"), indice.append("</ol>").toString(), StandardCharsets.UTF_8);
     }
 
+    private static String texto(Part parte) throws Exception {
+        if (parte.isMimeType("text/plain")) return (String) parte.getContent();
+        if (parte.getContent() instanceof Multipart mp) {
+            for (int i = 0; i < mp.getCount(); i++) {
+                String t = texto(mp.getBodyPart(i));
+                if (t != null) return t;
+            }
+        }
+        return null;
+    }
+
     private static String html(Part parte) throws Exception {
         if (parte.isMimeType("text/html")) return (String) parte.getContent();
         if (parte.getContent() instanceof Multipart mp) {
@@ -139,8 +150,8 @@ class VistaPreviaCorreosTest {
 
     @Test
     void cabeceraVisibleEnOutlook() {
-        // Outlook de escritorio ignora linear-gradient: debe haber color sólido de respaldo
-        correos.forEach((k, c) -> assertTrue(c[1].contains("bgcolor=\"#1a56db\"") && c[1].contains("background-color:#1a56db"),
+        // Outlook de escritorio ignora los fondos en CSS: la cabecera marina va también como bgcolor
+        correos.forEach((k, c) -> assertTrue(c[1].contains("bgcolor=\"#011961\"") && c[1].contains("background-color:#011961"),
                 k + ": cabecera sin color de respaldo para Outlook"));
     }
 
@@ -148,5 +159,23 @@ class VistaPreviaCorreosTest {
     void elTextoDeUsuariosSeEscapa() {
         correos.forEach((k, c) -> assertFalse(c[1].contains("href='http://phishing.test'"),
                 k + ": el texto de un usuario aparece como HTML sin escapar"));
+    }
+
+    @Test
+    void cadaCorreoTieneVersionEnTextoPlano() {
+        correos.forEach((k, c) -> {
+            assertTrue(c[2] != null && c[2].length() > 40, k + ": falta la parte text/plain");
+            assertFalse(c[2].contains("<td") || c[2].contains("style="), k + ": el texto plano conserva HTML");
+            assertTrue(c[2].contains("EduTrack"), k + ": el texto plano perdió el contenido");
+        });
+    }
+
+    @Test
+    void conPreencabezadoYSinEmojis() {
+        correos.forEach((k, c) -> {
+            assertTrue(c[1].contains("display:none;max-height:0"), k + ": sin preencabezado para la bandeja");
+            assertFalse(c[1].codePoints().anyMatch(cp -> (cp >= 0x1F300 && cp <= 0x1FAFF) || (cp >= 0x2600 && cp <= 0x27BF)),
+                    k + ": el correo tiene emojis");
+        });
     }
 }

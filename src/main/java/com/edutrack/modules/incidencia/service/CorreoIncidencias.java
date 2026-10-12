@@ -76,7 +76,7 @@ class CorreoIncidencias {
                 + plantilla.buildReferencia("Código de incidencia", i.getCodigo(), "Ocurrió el " + fecha + " (hora de Lima)")
                 + plantilla.boton(frontendUrl + "/login", "Volver a EduTrack")
                 + enlaceSoporte(i, fecha);
-        String pie = "<p style='margin:16px 0 0;color:#6b7280;font-size:12px;'>Si el problema se repite en los próximos "
+        String pie = "<p style='margin:16px 0 0;color:#4A5468;font-size:12px;'>Si el problema se repite en los próximos "
                 + i.getTipo().ventanaMinutos + " minutos no te enviaremos otro correo; seguimos registrándolo.</p>";
 
         String html = plantilla.buildEmail(
@@ -98,7 +98,7 @@ class CorreoIncidencias {
                 + (i.getDetalle() != null ? seccion("Detalle técnico",
                         "<span style='font-family:monospace;font-size:13px;word-break:break-word;'>" + esc(i.getDetalle()) + "</span>") : "")
                 + plantilla.buildReferencia("Código de incidencia", i.getCodigo(), "Ocurrió el " + fecha + " (hora de Lima)");
-        String pie = "<p style='margin:16px 0 0;color:#374151;font-size:13px;'><strong>Esta incidencia ocurrió "
+        String pie = "<p style='margin:16px 0 0;color:#1A1F2E;font-size:13px;'><strong>Esta incidencia ocurrió "
                 + vecesEnVentana + (vecesEnVentana == 1 ? " vez" : " veces") + " en los últimos " + t.ventanaMinutos
                 + " minutos.</strong> No se enviará otro aviso de esta causa hasta que pase ese tiempo.</p>";
         String html = plantilla.buildEmail("Incidencia: " + esc(t.descripcion), "Aviso automático para el equipo de EduTrack.",
@@ -109,8 +109,8 @@ class CorreoIncidencias {
     // ─── Piezas ───────────────────────────────────────────────────────────────
 
     private static String seccion(String titulo, String texto) {
-        return "<p style='margin:0 0 4px;color:#111827;font-size:14px;font-weight:700;'>" + titulo + "</p>"
-             + "<p style='margin:0 0 16px;color:#374151;font-size:14px;line-height:1.6;'>" + texto + "</p>";
+        return "<p style='margin:0 0 4px;color:#1A1F2E;font-size:14px;font-weight:700;'>" + titulo + "</p>"
+             + "<p style='margin:0 0 16px;color:#1A1F2E;font-size:14px;line-height:1.6;'>" + texto + "</p>";
     }
 
     /** mailto con el código en el asunto y en el cuerpo (muchos borran el asunto al escribir) */
@@ -119,7 +119,7 @@ class CorreoIncidencias {
                 + "Cuéntanos qué estabas haciendo:\n";
         String mailto = "mailto:" + soporte + "?subject=" + url("Incidencia " + i.getCodigo()) + "&body=" + url(cuerpo);
         return "<p style='margin:12px 0 0;text-align:center;font-size:13px;'>"
-             + "<a href='" + esc(mailto) + "' style='color:#1a56db;font-weight:600;'>Contactar a soporte</a></p>";
+             + "<a href='" + esc(mailto) + "' style='color:#0053F4;font-weight:600;'>Contactar a soporte</a></p>";
     }
 
     private static String url(String s) {
@@ -133,7 +133,7 @@ class CorreoIncidencias {
             h.setFrom(remitente, "EduTrack");
             h.setTo(destinatario);
             h.setSubject(asunto);
-            h.setText(html, true);
+            h.setText(PlantillaCorreo.textoPlano(html), html);
             mailSender.send(m);
             return true;
         } catch (Exception e) {
