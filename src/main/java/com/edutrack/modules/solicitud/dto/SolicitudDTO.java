@@ -18,6 +18,9 @@ public class SolicitudDTO {
     private String ofertaTitulo;
     private Boolean evaluada;          // relativo a quien consulta (ver SolicitudService.toDTO)
     private Double puntajePromedio;    // de la evaluación propia de quien consulta
+    private Boolean horasCompletas;    // en curso con las horas requeridas aprobadas: ya se puede finalizar
+    private String finalizadaPor;      // nombre de quien la finalizó (empresa o supervisor)
+    private java.time.LocalDateTime finalizadaEn;
     private EstudianteInfo estudiante;
     private EmpresaInfo empresa;
     private SupervisorInfo supervisor;

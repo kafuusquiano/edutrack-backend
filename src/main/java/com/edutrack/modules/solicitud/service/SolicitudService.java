@@ -177,6 +177,14 @@ public class SolicitudService {
         }
         EstadoSolicitud actual = solicitud.getEstado();
 
+        // Empresa y supervisor pueden finalizar: si uno ya lo hizo, el otro recibe quién y cuándo
+        if (actual == EstadoSolicitud.FINALIZADA && nuevoEstado == EstadoSolicitud.FINALIZADA) {
+            String quien = solicitud.getFinalizadaPor() != null ? " por " + solicitud.getFinalizadaPor().getNombre() : "";
+            String cuando = solicitud.getFinalizadaEn() != null
+                    ? " el " + solicitud.getFinalizadaEn().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")) : "";
+            throw new BadRequestException("Esta práctica ya fue finalizada" + quien + cuando + ".");
+        }
+
         Usuario u = controlAcceso.actual();
         boolean permitida = switch (u.getRol()) {
             case COORDINADOR, ADMIN_INSTITUCION ->
@@ -218,10 +226,28 @@ public class SolicitudService {
             }
         }
 
+        // Nota opcional del encargado al finalizar: va en el correo al estudiante (no se guarda)
+        String nota = body.get("nota") == null || body.get("nota").isBlank() ? null : body.get("nota").strip();
+        if (nota != null && nota.length() > 500) throw new BadRequestException("El mensaje no puede superar 500 caracteres");
+
         solicitud.setEstado(nuevoEstado);
         if (motivo != null) solicitud.setMotivoEstado(motivo);
+        if (nuevoEstado == EstadoSolicitud.FINALIZADA) {
+            solicitud.setFinalizadaEn(java.time.LocalDateTime.now());
+            solicitud.setFinalizadaPor(u);
+        }
         Solicitud saved = solicitudRepository.save(solicitud);
-        notificacionService.notificarCambioEstado(saved);
+        if (nuevoEstado == EstadoSolicitud.FINALIZADA) {
+            List<Usuario> otros = encargadosDe(saved).stream().filter(e -> !e.getId().equals(u.getId())).toList();
+            List<Usuario> coordinacion = usuarioApi.findByInstitucionIdAndRolInAndActivoTrue(saved.getInstitucionId(),
+                    List.of(Rol.COORDINADOR, Rol.ADMIN_INSTITUCION));
+            String rolQuien = u.getRol() == Rol.SUPERVISOR_EMPRESA
+                    ? "supervisor de " + saved.getEmpresa().getNombre() : saved.getEmpresa().getNombre();
+            notificacionService.notificarPracticaFinalizada(saved, u, rolQuien, nota,
+                    registroHorasApi.sumHorasAprobadas(saved.getId()), otros, coordinacion);
+        } else {
+            notificacionService.notificarCambioEstado(saved);
+        }
         if (nuevoEstado == EstadoSolicitud.APROBADA) {
             // La empresa debe confirmar el inicio: se le avisa
             usuarioApi.findByEmpresaIdAndRol(saved.getEmpresa().getId(), Rol.EMPRESA).forEach(adminEmpresa ->
@@ -271,6 +297,14 @@ public class SolicitudService {
         solicitudRepository.saveAll(otras);
     }
 
+    /** Quienes pueden finalizar: el supervisor asignado y los administradores de la empresa (activos). */
+    private List<Usuario> encargadosDe(Solicitud s) {
+        List<Usuario> lista = new java.util.ArrayList<>(usuarioApi.findByEmpresaIdAndRol(s.getEmpresa().getId(), Rol.EMPRESA).stream()
+                .filter(e -> Boolean.TRUE.equals(e.getActivo())).toList());
+        if (s.getSupervisor() != null && Boolean.TRUE.equals(s.getSupervisor().getActivo())) lista.add(s.getSupervisor());
+        return lista;
+    }
+
     private void notificarCoordinacion(Solicitud s, String titulo, String mensaje) {
         usuarioApi.findByInstitucionIdAndRolInAndActivoTrue(s.getInstitucionId(),
                         List.of(Rol.COORDINADOR, Rol.ADMIN_INSTITUCION))
@@ -292,8 +326,17 @@ public class SolicitudService {
             evaluada = evaluacion.isPresent();
             puntajePromedio = evaluacion.map(Evaluacion::getPuntajePromedio).orElse(null);
         }
+        // Solo para quien finaliza (empresa y supervisor): avisa en sus pantallas que ya puede cerrar la práctica
+        Boolean horasCompletas = null;
+        if (s.getEstado() == EstadoSolicitud.EN_CURSO && propia == TipoEvaluacion.EMPRESA_A_ESTUDIANTE) {
+            Integer aprobadas = registroHorasApi.sumHorasAprobadas(s.getId());
+            horasCompletas = aprobadas != null && aprobadas >= institucionService.getHorasRequeridas(s.getInstitucionId());
+        }
 
         return SolicitudDTO.builder()
+                .horasCompletas(horasCompletas)
+                .finalizadaPor(s.getFinalizadaPor() != null ? s.getFinalizadaPor().getNombre() : null)
+                .finalizadaEn(s.getFinalizadaEn())
                 .id(s.getId())
                 .estado(s.getEstado())
                 .fechaInicio(s.getFechaInicio())

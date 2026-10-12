@@ -260,6 +260,82 @@ public class EmailService {
                ));
     }
 
+    /** A la empresa o al supervisor: el practicante completó las horas y su práctica ya se puede finalizar. Los enlaces son rutas del frontend ("/empresa/practicantes?solicitud=3"). */
+    public void enviarPracticaListaParaFinalizar(String destinatario, String nombre, String estudiante,
+                                                 int horasAprobadas, int horasRequeridas, String enlace) {
+        String cuerpo = PlantillaCorreo.parrafo("Hola <strong>" + esc(nombre) + "</strong>,")
+            + PlantillaCorreo.parrafo("<strong>" + esc(estudiante) + "</strong> completó las horas de su práctica: <strong>"
+                + horasAprobadas + " de " + horasRequeridas + " horas aprobadas</strong>. Ya puedes finalizarla.")
+            + plantilla.boton(frontendUrl + enlace, "Finalizar la práctica");
+        enviar(destinatario,
+               "Práctica lista para finalizar: " + estudiante,
+               plantilla.buildEmail(
+                   "Práctica lista para finalizar",
+                   esc(estudiante) + " completó sus horas.",
+                   cuerpo,
+                   PlantillaCorreo.nota("Al finalizarla se emite su constancia y se habilitan las evaluaciones. "
+                       + "Basta con que la finalice una persona: la empresa o el supervisor asignado."),
+                   null
+               ));
+    }
+
+    /**
+     * Al estudiante: su práctica fue finalizada. Detalla quién la cerró, el periodo, las horas y la nota del
+     * encargado (opcional), con enlaces a la constancia y a la evaluación de la empresa.
+     */
+    public void enviarPracticaFinalizada(String destinatario, String nombre, String finalizadaPor, String rolFinalizador,
+                                         String empresa, LocalDate inicio, LocalDate fin, LocalDate cierre,
+                                         int horasAprobadas, String nota, String enlaceConstancia, String enlaceEvaluar) {
+        DateTimeFormatter f = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+        String fila = "<tr><td style='padding:6px 0;color:" + PlantillaCorreo.TEXTO_3 + ";font-size:13px;width:42%%;'>%s</td>"
+                    + "<td style='padding:6px 0;color:" + PlantillaCorreo.TEXTO + ";font-size:14px;font-weight:600;'>%s</td></tr>";
+        String datos = "<table role='presentation' width='100%' cellpadding='0' cellspacing='0' style='margin:4px 0 8px;'>"
+            + fila.formatted("Finalizada por", esc(finalizadaPor) + " · " + esc(rolFinalizador))
+            + fila.formatted("Fecha de cierre", cierre.format(f))
+            + fila.formatted("Empresa", esc(empresa))
+            + fila.formatted("Periodo", inicio.format(f) + " al " + fin.format(f))
+            + fila.formatted("Horas aprobadas", String.valueOf(horasAprobadas))
+            + "</table>";
+        String notaHtml = nota != null && !nota.isBlank()
+            ? "<div style='background:" + PlantillaCorreo.SUPERFICIE_2 + ";border-radius:8px;padding:14px 18px;margin:16px 0 0;'>"
+                + "<p style='margin:0 0 4px;font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:"
+                + PlantillaCorreo.TEXTO_3 + ";'>Mensaje de " + esc(finalizadaPor) + "</p>"
+                + "<p style='margin:0;font-size:14px;line-height:1.6;color:" + PlantillaCorreo.TEXTO + ";white-space:pre-line;'>"
+                + esc(nota) + "</p></div>"
+            : "";
+        String cuerpo = PlantillaCorreo.parrafo("Hola <strong>" + esc(nombre) + "</strong>, tu práctica en <strong>"
+                + esc(empresa) + "</strong> fue finalizada.")
+            + datos + notaHtml
+            + plantilla.boton(frontendUrl + enlaceConstancia, "Descargar mi constancia")
+            + "<p style='margin:12px 0 0;text-align:center;font-size:14px;'><a href='" + frontendUrl + enlaceEvaluar
+            + "' style='color:" + PlantillaCorreo.PRIMARIO + ";font-weight:600;'>Evaluar a la empresa</a></p>";
+        enviar(destinatario,
+               "Tu práctica fue finalizada — EduTrack",
+               plantilla.buildEmail(
+                   "Tu práctica fue finalizada",
+                   esc(finalizadaPor) + " cerró tu práctica en " + esc(empresa) + ". Tu constancia ya está lista.",
+                   cuerpo,
+                   PlantillaCorreo.nota("La constancia tiene un código QR para que cualquiera pueda verificarla. "
+                       + "Tu evaluación de la empresa ayuda a tu institución a decidir qué convenios renovar."),
+                   null
+               ));
+    }
+
+    /** Recordatorio de evaluación pendiente (estudiante → empresa o empresa → estudiante) a los días del cierre. */
+    public void enviarRecordatorioEvaluacion(String destinatario, String nombre, String evaluado, int dias, String enlace) {
+        enviar(destinatario,
+               "Recordatorio: evalúa a " + evaluado,
+               plantilla.buildEmail(
+                   "Tienes una evaluación pendiente",
+                   "La práctica terminó hace " + dias + " días y aún falta tu evaluación de " + esc(evaluado) + ".",
+                   PlantillaCorreo.parrafo("Hola <strong>" + esc(nombre) + "</strong>, toma menos de dos minutos: "
+                       + "cinco criterios de 1 a 5 y un comentario opcional.")
+                       + plantilla.boton(frontendUrl + enlace, "Evaluar ahora"),
+                   null,
+                   null
+               ));
+    }
+
     /**
      * Convenio por vencer (dentro de 30 días) o ya vencido.
      * @param institucion nombre de la institución del convenio (la plataforma es multi-institución)

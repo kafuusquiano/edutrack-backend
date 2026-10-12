@@ -60,6 +60,10 @@ public class SolicitudApi implements UsoDeConvenios {
         return repositorio.findByEmpresaId(empresaId);
     }
 
+    public List<Solicitud> findByEstado(EstadoSolicitud estado) {
+        return repositorio.findByEstado(estado);
+    }
+
     public List<Solicitud> findByEstadoAndFechaFin(EstadoSolicitud estado, java.time.LocalDate fechaFin) {
         return repositorio.findByEstadoAndFechaFin(estado, fechaFin);
     }

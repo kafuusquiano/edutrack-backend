@@ -55,11 +55,82 @@ public class NotificacionService {
             emailService.enviarHorasCompletas(email, nombre);
 
             guardar(usuarioId,
-                "¡Horas completadas! 🎉",
+                "¡Horas completadas!",
                 "Has completado las horas mínimas requeridas. ¡Felicitaciones!",
                 "EXITO");
         } catch (Exception e) {
             log.warn("No se pudo notificar horas completas: {}", e.getMessage());
+        }
+    }
+
+    /** Ruta del frontend según el rol de quien recibe el correo (los correos llevan enlaces directos). */
+    private static String rutaRol(Usuario u) {
+        return switch (u.getRol()) {
+            case ESTUDIANTE -> "/estudiante";
+            case EMPRESA -> "/empresa";
+            case SUPERVISOR_EMPRESA -> "/supervisor";
+            default -> "/coordinador";
+        };
+    }
+
+    /**
+     * Horas completas: a cada encargado (empresa y supervisor) campana y correo con enlace a Practicantes, donde
+     * la finalizan; a coordinación, solo la campana (no finaliza, pero sigue la práctica).
+     */
+    public void notificarPracticaLista(Solicitud s, int aprobadas, int requeridas,
+                                       List<Usuario> encargados, List<Usuario> coordinacion) {
+        String estudiante = s.getEstudiante().getNombre();
+        for (Usuario u : encargados) {
+            try {
+                guardarSiNoPendiente(u.getId(), "Práctica lista para finalizar",
+                        estudiante + " completó sus " + requeridas + " horas aprobadas. Finaliza su práctica para emitir la constancia.",
+                        "EXITO", "practicantes?solicitud=" + s.getId());
+                emailService.enviarPracticaListaParaFinalizar(u.getEmail(), u.getNombre(), estudiante, aprobadas, requeridas,
+                        rutaRol(u) + "/practicantes?solicitud=" + s.getId());
+            } catch (Exception e) {
+                log.warn("No se pudo avisar horas completas a un encargado: {}", e.getMessage());
+            }
+        }
+        for (Usuario u : coordinacion) {
+            guardarSiNoPendiente(u.getId(), "Horas completas",
+                    estudiante + " completó sus horas en " + s.getEmpresa().getNombre() + ". La empresa ya puede finalizar la práctica.",
+                    "INFO", "practicas?solicitud=" + s.getId());
+        }
+    }
+
+    /**
+     * Práctica finalizada: al estudiante, correo con el detalle (quién, cuándo, horas, nota); a coordinación y al otro
+     * encargado, la campana. La notificación de constancia lista del estudiante la crea el módulo constancia.
+     */
+    public void notificarPracticaFinalizada(Solicitud s, Usuario quien, String rolQuien, String nota, int horas,
+                                            List<Usuario> otrosEncargados, List<Usuario> coordinacion) {
+        Usuario est = s.getEstudiante();
+        String base = "/estudiante/seguimiento?solicitud=" + s.getId();
+        try {
+            emailService.enviarPracticaFinalizada(est.getEmail(), est.getNombre(), quien.getNombre(), rolQuien,
+                    s.getEmpresa().getNombre(), s.getFechaInicio(), s.getFechaFin(), s.getFinalizadaEn().toLocalDate(),
+                    horas, nota, base + "&pestana=constancia", "/estudiante/evaluaciones");
+        } catch (Exception e) {
+            log.warn("No se pudo enviar el correo de práctica finalizada: {}", e.getMessage());
+        }
+        String mensaje = quien.getNombre() + " finalizó la práctica de " + est.getNombre() + " en "
+                + s.getEmpresa().getNombre() + ". La constancia ya está emitida.";
+        for (Usuario u : otrosEncargados) {
+            guardar(u.getId(), "Práctica finalizada", mensaje, "EXITO", "practicantes?solicitud=" + s.getId());
+        }
+        for (Usuario u : coordinacion) {
+            guardar(u.getId(), "Práctica finalizada", mensaje, "EXITO", "practicas?solicitud=" + s.getId() + "&pestana=constancia");
+        }
+    }
+
+    /** Recordatorio de evaluación pendiente: campana y correo. */
+    public void recordarEvaluacion(Usuario u, String evaluado, int dias) {
+        try {
+            guardar(u.getId(), "Evaluación pendiente",
+                    "La práctica terminó hace " + dias + " días: falta tu evaluación de " + evaluado + ".", "ALERTA", "evaluaciones");
+            emailService.enviarRecordatorioEvaluacion(u.getEmail(), u.getNombre(), evaluado, dias, rutaRol(u) + "/evaluaciones");
+        } catch (Exception e) {
+            log.warn("No se pudo enviar el recordatorio de evaluación: {}", e.getMessage());
         }
     }
 
@@ -73,7 +144,7 @@ public class NotificacionService {
             if (usuarioId != null) {
                 String fecha = fechaFin.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"));
                 guardar(usuarioId,
-                    vencido ? "⚠️ Convenio vencido" : "⚠️ Convenio por vencer",
+                    vencido ? "Convenio vencido" : "Convenio por vencer",
                     "El convenio con " + nombreEmpresa + (vencido ? " venció el " : " vence el ") + fecha,
                     "ALERTA");
             }

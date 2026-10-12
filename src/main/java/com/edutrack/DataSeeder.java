@@ -15,6 +15,7 @@ import com.edutrack.modules.empresa.repository.EmpresaRepository;
 import com.edutrack.modules.evaluacion.entity.Evaluacion;
 import com.edutrack.modules.evaluacion.entity.TipoEvaluacion;
 import com.edutrack.modules.evaluacion.repository.EvaluacionRepository;
+import com.edutrack.modules.horas.entity.EstadoHoras;
 import com.edutrack.modules.horas.entity.RegistroHoras;
 import com.edutrack.modules.horas.repository.RegistroHorasRepository;
 import com.edutrack.modules.notificacion.entity.Notificacion;
@@ -323,6 +324,42 @@ public class DataSeeder implements CommandLineRunner {
                 .horas(8).descripcion("Informe final y presentación de resultados").build());
 
         log.info("✓ Registros de horas creados (11)");
+
+        // ── 5b. PRÁCTICA PARA PROBAR EL CIERRE (est4 → emp2) ─────────────────
+        // 472 de 480 horas aprobadas y un registro de 8 h pendiente: al aprobarlo se completan las horas, se avisa
+        // a la empresa y al supervisor, y se puede finalizar, evaluar y emitir la constancia (sin evaluaciones previas)
+        Usuario est4 = usuarioRepo.save(Usuario.builder()
+                .nombre("Diego Ramírez Soto")
+                .email("estudiante4@test.com")
+                .password(passwordEncoder.encode("estudiante123"))
+                .rol(Rol.ESTUDIANTE)
+                .carrera("Ingeniería Industrial")
+                .ciclo("9")
+                .activo(true)
+                .emailVerificado(true)
+                .dosFactores(false)
+                .proveedor("LOCAL")
+                .build());
+        Solicitud sol5 = solicitudRepo.save(Solicitud.builder()
+                .estudiante(est4)
+                .empresa(emp2)
+                .convenio(conv2)
+                .fechaInicio(LocalDate.now().minusMonths(4))
+                .fechaFin(LocalDate.now().plusDays(7))
+                .descripcion("Mejora de procesos logísticos del almacén central")
+                .estado(EstadoSolicitud.EN_CURSO)
+                .evaluada(false)
+                .build());
+        for (int i = 0; i < 59; i++) {
+            horasRepo.save(RegistroHoras.builder()
+                    .solicitud(sol5).fecha(LocalDate.now().minusDays(100 - i))
+                    .horas(8).descripcion("Jornada de práctica en el almacén central")
+                    .estado(EstadoHoras.APROBADO).build());
+        }
+        horasRepo.save(RegistroHoras.builder()
+                .solicitud(sol5).fecha(LocalDate.now().minusDays(1))
+                .horas(8).descripcion("Cierre del informe de mejora de procesos").build());
+        log.info("✓ Práctica para probar el cierre creada (estudiante4@test.com: 472 de 480 h aprobadas, 8 h por revisar)");
 
         // ── 6. DOCUMENTOS ─────────────────────────────────────────────────────
 

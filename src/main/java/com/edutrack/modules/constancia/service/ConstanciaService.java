@@ -76,7 +76,7 @@ public class ConstanciaService {
                     .build());
             notificacionService.guardar(s.getEstudiante().getId(), "Tu constancia de prácticas está lista",
                     "Ya puedes descargar la constancia de tu práctica en " + s.getEmpresa().getNombre(),
-                    "EXITO", "practicas?solicitud=" + s.getId());
+                    "EXITO", "practicas?solicitud=" + s.getId() + "&pestana=constancia");
             log.info("Constancia emitida para la práctica {}", s.getId());
             return c;
         });

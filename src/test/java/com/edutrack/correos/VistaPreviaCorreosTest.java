@@ -78,6 +78,14 @@ class VistaPreviaCorreosTest {
         casos.put("15-documento-solicitado", () -> email.enviarSolicitudDocumento("ana@test.com", "Ana García", "Tech " + INYECCION,
                 "Carta de presentación", "Firmada por la coordinación " + INYECCION));
         casos.put("16-mensajes-sin-leer", () -> email.enviarMensajesSinLeer("ana@test.com", "Ana García", 3, "Tech " + INYECCION));
+        casos.put("18-practica-lista-para-finalizar", () -> email.enviarPracticaListaParaFinalizar("sup@test.com", "Luis Paredes",
+                "Ana " + INYECCION, 480, 480, "/supervisor/practicantes?solicitud=3"));
+        casos.put("19-practica-finalizada", () -> email.enviarPracticaFinalizada("ana@test.com", "Ana García", "Luis " + INYECCION,
+                "supervisor de Tech Solutions SAC", "Tech Solutions SAC", java.time.LocalDate.of(2026, 6, 1),
+                java.time.LocalDate.of(2026, 9, 30), java.time.LocalDate.of(2026, 10, 2), 480, "¡Gracias por tu trabajo! " + INYECCION,
+                "/estudiante/seguimiento?solicitud=3&pestana=constancia", "/estudiante/evaluaciones"));
+        casos.put("20-recordatorio-evaluacion", () -> email.enviarRecordatorioEvaluacion("ana@test.com", "Ana García", "Tech " + INYECCION, 3,
+                "/estudiante/evaluaciones"));
         casos.put("17-contacto-web", () -> email.enviarMensajeContacto("buzon@edutrack.test", "Visitante " + INYECCION,
                 "visitante@test.com", "Consulta " + INYECCION, "Hola " + INYECCION));
 
@@ -121,7 +129,7 @@ class VistaPreviaCorreosTest {
 
     @Test
     void seGeneranTodosLosCorreos() {
-        assertTrue(correos.size() == 20, "se esperaban 20 correos, hay " + correos.size());
+        assertTrue(correos.size() == 23, "se esperaban 23 correos, hay " + correos.size());
         correos.forEach((k, c) -> assertTrue(c[1] != null && c[1].contains("<html"), k + " sin HTML"));
     }
 

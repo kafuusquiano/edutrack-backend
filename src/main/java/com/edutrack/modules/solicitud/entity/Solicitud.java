@@ -65,6 +65,13 @@ public class Solicitud extends TenantEntity {
     @Column(length = 500)
     private String motivoEstado;
 
+    // Quién finalizó la práctica (empresa o supervisor) y cuándo
+    private LocalDateTime finalizadaEn;
+
+    @ManyToOne
+    @JoinColumn(name = "finalizada_por_id")
+    private Usuario finalizadaPor;
+
     @Column(updatable = false)
     private LocalDateTime creadoEn;
 

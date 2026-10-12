@@ -249,11 +249,16 @@ public class RegistroHorasService {
         if (aprobadas < requeridas || s.getEstado() != EstadoSolicitud.EN_CURSO) return;
         log.info("Práctica {}: horas requeridas completas ({} de {})", s.getId(), aprobadas, requeridas);
         notificacionService.notificarHorasCompletas(s.getEstudiante().getEmail(), s.getEstudiante().getNombre(), s.getEstudiante().getId());
-        for (Usuario revisor : revisoresDe(s)) {
-            notificacionService.guardarSiNoPendiente(revisor.getId(), "Práctica lista para finalizar",
-                    s.getEstudiante().getNombre() + " completó las " + requeridas + " horas aprobadas. Ya puedes finalizar su práctica y evaluarla.",
-                    "EXITO", "practicas?solicitud=" + s.getId());
-        }
+        notificacionService.notificarPracticaLista(s, aprobadas, requeridas, encargadosDe(s),
+                usuarioApi.findByInstitucionIdAndRolInAndActivoTrue(s.getInstitucionId(), List.of(Rol.COORDINADOR, Rol.ADMIN_INSTITUCION)));
+    }
+
+    /** Quienes pueden finalizar la práctica: el supervisor asignado y los administradores de la empresa (activos). */
+    public List<Usuario> encargadosDe(Solicitud s) {
+        List<Usuario> lista = new java.util.ArrayList<>(usuarioApi.findByEmpresaIdAndRol(s.getEmpresa().getId(), Rol.EMPRESA).stream()
+                .filter(u -> Boolean.TRUE.equals(u.getActivo())).toList());
+        if (s.getSupervisor() != null && Boolean.TRUE.equals(s.getSupervisor().getActivo())) lista.add(0, s.getSupervisor());
+        return lista;
     }
 
     private static String limpiar(String texto) {
