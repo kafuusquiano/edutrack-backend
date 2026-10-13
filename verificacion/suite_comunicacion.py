@@ -100,17 +100,21 @@ def subidos_de(aviso_id):
 def _avisos(r, coord, emp1, emp2, sup, est1, est2, est3, u_est1, u_est2, ws_est1, registrar):
     r.seccion("Avisos: quién puede enviar y a quién")
     r.check("un estudiante no envía avisos", 403, llamar("GET", "/avisos/opciones", est1)[0])
+    # Las opciones traen personas de varios roles: estudiantes y, según quien escribe, empresas o supervisores
+    con_rol = lambda op, rol: [p["id"] for p in op.get("personas") or [] if p.get("rol") == rol]
     op = llamar("GET", "/avisos/opciones", coord)[1].get("data") or {}
-    r.check("coordinación: por selección, carrera o institución",
-            ["SELECCION", "CARRERA", "INSTITUCION"], op.get("alcances"))
-    r.check("coordinación ve a los 3 estudiantes", 3, len(op.get("estudiantes") or []))
+    r.check("coordinación: por selección, carrera, institución, empresas o supervisores",
+            ["SELECCION", "CARRERA", "INSTITUCION", "EMPRESAS", "SUPERVISORES"], op.get("alcances"))
+    r.check("coordinación ve a los 4 estudiantes", 4, len(con_rol(op, "ESTUDIANTE")))
+    r.check("coordinación ve también a las cuentas de empresa", True, len(con_rol(op, "EMPRESA")) >= 2)
     op = llamar("GET", "/avisos/opciones", emp1)[1].get("data") or {}
-    r.check("empresa: solo sus practicantes con práctica activa (no la pendiente)",
-            (["SELECCION", "PRACTICANTES"], [u_est1["id"]]), (op.get("alcances"), [e["id"] for e in op.get("estudiantes") or []]))
+    r.check("empresa: sus practicantes con práctica activa (no la pendiente) y sus supervisores",
+            (["SELECCION", "PRACTICANTES", "SUPERVISORES"], [u_est1["id"]], True),
+            (op.get("alcances"), con_rol(op, "ESTUDIANTE"), len(con_rol(op, "SUPERVISOR_EMPRESA")) >= 1))
     op = llamar("GET", "/avisos/opciones", sup)[1].get("data") or {}
-    r.check("supervisor: solo los practicantes que tiene asignados", [u_est1["id"]], [e["id"] for e in op.get("estudiantes") or []])
+    r.check("supervisor: solo los practicantes que tiene asignados", [u_est1["id"]], [p["id"] for p in op.get("personas") or []])
     op = llamar("GET", "/avisos/opciones", emp2)[1].get("data") or {}
-    r.check("empresa con la práctica finalizada: nadie", [], op.get("estudiantes"))
+    r.check("empresa 2: ni la práctica finalizada ni la rechazada", False, u_est2["id"] in con_rol(op, "ESTUDIANTE"))
     r.check("empresa escribe a un estudiante que no es suyo", 400,
             _aviso(emp1, {"titulo": "X", "cuerpo": "X", "alcance": "SELECCION", "estudianteIds": [u_est2["id"]]})[0])
     r.check("empresa escribe a toda la institución", 400, _aviso(emp1, {"titulo": "X", "cuerpo": "X", "alcance": "INSTITUCION"})[0])
@@ -144,7 +148,7 @@ def _avisos(r, coord, emp1, emp2, sup, est1, est2, est3, u_est1, u_est2, ws_est1
     r.check("tiempo real: al estudiante le llega el aviso al instante", True, any(e["tipo"] == "AVISO" for e in evento))
     st, cuerpo = _aviso(coord, {"titulo": "Charla general", "cuerpo": "Mañana a las 10.", "alcance": "INSTITUCION"})
     aviso_general = cuerpo.get("data") or {}
-    r.check("aviso a toda la institución: 3 estudiantes", 3, aviso_general.get("totalDestinatarios"))
+    r.check("aviso a toda la institución: 4 estudiantes", 4, aviso_general.get("totalDestinatarios"))
 
     r.seccion("Avisos: lo que ve cada estudiante")
     recibidos = llamar("GET", "/avisos/recibidos", est1)[1].get("data") or []

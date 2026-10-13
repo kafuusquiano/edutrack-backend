@@ -44,7 +44,7 @@ def _panel(r, plat, coord, sufijo):
     demo = next((i for i in lista if i["codigo"] == "DEMO"), {})
     r.check("lista las instituciones clientes (sin la interna)", (200, True, False),
             (st, bool(demo), any(i["codigo"] == "EDUTRACK-PLATAFORMA" for i in lista)))
-    r.check("con cifras de uso de DEMO", (3, True), (demo.get("usuariosPorRol", {}).get("ESTUDIANTE"), bool(demo.get("practicasPorEstado"))))
+    r.check("con cifras de uso de DEMO", (4, True), (demo.get("usuariosPorRol", {}).get("ESTUDIANTE"), bool(demo.get("practicasPorEstado"))))
     r.check("resumen global", 200, llamar("GET", "/plataforma/resumen", plat)[0])
     r.check("un coordinador no entra al panel", 403, llamar("GET", "/plataforma/instituciones", coord)[0])
     for ruta in ["/solicitudes", "/usuarios", "/cv/talento", "/conversaciones", "/documentos/solicitud/2", "/reportes/kpis"]:

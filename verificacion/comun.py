@@ -34,6 +34,9 @@ def _leer_env():
 
 
 ENV = _leer_env()
+# EDUTRACK_DB_URL: otra base para las suites (p. ej. una copia limpia con el seeder), sin tocar la de .env
+if os.environ.get("EDUTRACK_DB_URL"):
+    ENV["DB_URL"] = os.environ["EDUTRACK_DB_URL"]
 
 
 def _conexion_bd():

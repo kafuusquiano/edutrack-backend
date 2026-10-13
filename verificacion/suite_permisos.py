@@ -21,8 +21,8 @@ def ejecutar(r):
     r.check("mis-solicitudes estudiante1", [2], ids(est1, "/solicitudes/mis-solicitudes"))
     r.check("mis-solicitudes estudiante3", [1, 4], ids(est3, "/solicitudes/mis-solicitudes"))
     r.check("mis-solicitudes empresa1 (las de su empresa)", [1, 2], ids(emp1, "/solicitudes/mis-solicitudes"))
-    r.check("mis-solicitudes empresa2", [3, 4], ids(emp2, "/solicitudes/mis-solicitudes"))
-    r.check("mis-solicitudes coordinador (todas)", [1, 2, 3, 4], ids(coord, "/solicitudes/mis-solicitudes"))
+    r.check("mis-solicitudes empresa2", [3, 4, 5], ids(emp2, "/solicitudes/mis-solicitudes"))
+    r.check("mis-solicitudes coordinador (todas)", [1, 2, 3, 4, 5], ids(coord, "/solicitudes/mis-solicitudes"))
 
     r.seccion("Horas, documentos y evaluaciones (lectura por propiedad)")
     for nombre, t, esperado in [("estudiante1 (dueño)", est1, 200), ("empresa1 (su empresa)", emp1, 200),

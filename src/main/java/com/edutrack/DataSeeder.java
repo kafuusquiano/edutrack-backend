@@ -268,6 +268,7 @@ public class DataSeeder implements CommandLineRunner {
                 .descripcion("Consultoría en procesos de transformación digital")
                 .estado(EstadoSolicitud.FINALIZADA)
                 .evaluada(true)
+                .finalizadaEn(LocalDate.now().minusDays(5).atTime(17, 0))
                 .build());
 
         // Solicitud 4 — RECHAZADA (est3 → emp2)
@@ -323,7 +324,16 @@ public class DataSeeder implements CommandLineRunner {
                 .solicitud(sol3).fecha(LocalDate.now().minusMonths(1))
                 .horas(8).descripcion("Informe final y presentación de resultados").build());
 
-        log.info("✓ Registros de horas creados (11)");
+        // El historial de ejemplo ya fue revisado por la empresa: aprobado (con el valor por defecto quedaba
+        // PENDIENTE en una BD nueva, y la práctica finalizada aparecía con sus horas sin aprobar)
+        var historial = horasRepo.findAll();
+        historial.forEach(h -> {
+            h.setEstado(EstadoHoras.APROBADO);
+            h.setRevisadoEn(h.getFecha().atTime(18, 0));
+        });
+        horasRepo.saveAll(historial);
+
+        log.info("✓ Registros de horas creados (11, aprobados)");
 
         // ── 5b. PRÁCTICA PARA PROBAR EL CIERRE (est4 → emp2) ─────────────────
         // 472 de 480 horas aprobadas y un registro de 8 h pendiente: al aprobarlo se completan las horas, se avisa
