@@ -69,7 +69,7 @@ public class ConvenioService {
                 .descripcion(dto.getDescripcion())
                 .fechaInicio(dto.getFechaInicio())
                 .fechaFin(dto.getFechaFin())
-                .estado(EstadoConvenio.VIGENTE)
+                .estado(estadoPara(dto.getFechaFin()))
                 .activo(true)
                 .build();
         return ConvenioDTO.de(convenioRepository.save(convenio));
@@ -81,7 +81,34 @@ public class ConvenioService {
         convenio.setDescripcion(dto.getDescripcion());
         convenio.setFechaInicio(dto.getFechaInicio());
         convenio.setFechaFin(dto.getFechaFin());
+        convenio.setEstado(estadoPara(dto.getFechaFin()));
         return ConvenioDTO.de(convenioRepository.save(convenio));
+    }
+
+    /**
+     * Renueva un convenio: alarga su fecha de fin y recalcula el estado (un convenio por vencer o vencido vuelve a
+     * vigente). Queda activo. Así la empresa puede publicar ofertas y recibir prácticas que terminen más adelante.
+     */
+    public ConvenioDTO renovar(Long id, LocalDate nuevaFin) {
+        Convenio convenio = getVisible(id);
+        LocalDate hoy = LocalDate.now();
+        if (!nuevaFin.isAfter(convenio.getFechaFin())) {
+            throw new BadRequestException("La nueva fecha de fin debe ser posterior a la actual (" + convenio.getFechaFin() + ")");
+        }
+        if (!nuevaFin.isAfter(hoy)) throw new BadRequestException("La nueva fecha de fin debe ser posterior a hoy");
+        if (nuevaFin.isAfter(hoy.plusYears(10))) throw new BadRequestException("Un convenio no puede renovarse por más de 10 años");
+        convenio.setFechaFin(nuevaFin);
+        convenio.setEstado(estadoPara(nuevaFin));
+        convenio.setActivo(true);
+        return ConvenioDTO.de(convenioRepository.save(convenio));
+    }
+
+    /** Mismo criterio que el aviso diario de vencimientos: vencido, por vencer (30 días) o vigente. */
+    static EstadoConvenio estadoPara(LocalDate fechaFin) {
+        LocalDate hoy = LocalDate.now();
+        if (fechaFin.isBefore(hoy)) return EstadoConvenio.VENCIDO;
+        if (fechaFin.isBefore(hoy.plusDays(30))) return EstadoConvenio.POR_VENCER;
+        return EstadoConvenio.VIGENTE;
     }
 
     public void delete(Long id) {

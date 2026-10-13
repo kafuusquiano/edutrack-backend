@@ -4,6 +4,7 @@ import com.edutrack.shared.response.ApiResponse;
 import org.springframework.security.access.prepost.PreAuthorize;
 import com.edutrack.modules.convenio.dto.ConvenioDTO;
 import com.edutrack.modules.convenio.dto.ConvenioRequestDTO;
+import com.edutrack.modules.convenio.dto.RenovarConvenioRequest;
 import jakarta.validation.Valid;
 import com.edutrack.modules.convenio.service.ConvenioService;
 import lombok.RequiredArgsConstructor;
@@ -56,6 +57,15 @@ public class ConvenioController {
             @Valid @RequestBody ConvenioRequestDTO dto) {
         return ResponseEntity.ok(ApiResponse.ok(
                 "Convenio actualizado", convenioService.update(id, dto)));
+    }
+
+    // Alarga la fecha de fin y recalcula el estado (vigente / por vencer)
+    @PreAuthorize("hasAuthority('CONVENIO_GESTIONAR')")
+    @PatchMapping("/{id}/renovar")
+    public ResponseEntity<ApiResponse<ConvenioDTO>> renovar(
+            @PathVariable Long id,
+            @Valid @RequestBody RenovarConvenioRequest dto) {
+        return ResponseEntity.ok(ApiResponse.ok("Convenio renovado", convenioService.renovar(id, dto.fechaFin())));
     }
 
     @PreAuthorize("hasAuthority('CONVENIO_GESTIONAR')")

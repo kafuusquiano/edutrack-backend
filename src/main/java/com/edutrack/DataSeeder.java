@@ -67,8 +67,10 @@ public class DataSeeder implements CommandLineRunner {
 
     @Override
     public void run(String... args) {
-        // Con Flyway la BD persiste entre arranques: solo sembrar si está vacía
-        if (usuarioRepo.count() > 0) {
+        // Con Flyway la BD persiste entre arranques: solo sembrar si está vacía. La cuenta de plataforma no cuenta:
+        // la crea PlataformaInicializador, que a veces arranca antes y hacía saltar el seeder en una BD nueva
+        long usuariosDeInstitucion = usuarioRepo.count() - usuarioRepo.findByRol(Rol.PLATAFORMA).size();
+        if (usuariosDeInstitucion > 0) {
             log.info("Datos de prueba ya cargados, se omite el seeder");
             return;
         }
