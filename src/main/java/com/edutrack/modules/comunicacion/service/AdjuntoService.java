@@ -29,8 +29,13 @@ public class AdjuntoService {
 
     public static final int  MAX_ADJUNTOS = 5;
     private static final long MAX_BYTES   = 10 * 1024 * 1024;
+    private static final long MAX_BYTES_VIDEO = 50 * 1024 * 1024;
     private static final Set<TipoArchivo> FORMATOS = Set.of(
             TipoArchivo.PDF, TipoArchivo.JPG, TipoArchivo.PNG, TipoArchivo.WEBP, TipoArchivo.DOCX, TipoArchivo.XLSX);
+    // Los avisos aceptan además video (MP4, MOV, WebM); el chat no
+    private static final Set<TipoArchivo> FORMATOS_AVISO = Set.of(
+            TipoArchivo.PDF, TipoArchivo.JPG, TipoArchivo.PNG, TipoArchivo.WEBP, TipoArchivo.DOCX, TipoArchivo.XLSX,
+            TipoArchivo.MP4, TipoArchivo.MOV, TipoArchivo.WEBM);
 
     private final AdjuntoRepository           adjuntoRepository;
     private final AvisoDestinatarioRepository destinatarioRepository;
@@ -49,18 +54,19 @@ public class AdjuntoService {
     }
 
     public List<Adjunto> guardarDeAviso(List<MultipartFile> archivos, Aviso aviso, Usuario autor) {
-        return guardar(archivos, autor, "avisos/aviso_" + aviso.getId(), aviso, null);
+        return guardar(archivos, autor, "avisos/aviso_" + aviso.getId(), aviso, null, FORMATOS_AVISO);
     }
 
     public List<Adjunto> guardarDeMensaje(List<MultipartFile> archivos, Mensaje mensaje, Usuario autor) {
-        return guardar(archivos, autor, "mensajes/msg_" + mensaje.getId(), null, mensaje);
+        return guardar(archivos, autor, "mensajes/msg_" + mensaje.getId(), null, mensaje, FORMATOS);
     }
 
     /**
      * Sube todos o ninguno: si un archivo falla, o la transacción se deshace después,
      * se borran de Cloudinary los que ya se habían subido (no quedan archivos huérfanos).
      */
-    private List<Adjunto> guardar(List<MultipartFile> archivos, Usuario autor, String prefijo, Aviso aviso, Mensaje mensaje) {
+    private List<Adjunto> guardar(List<MultipartFile> archivos, Usuario autor, String prefijo, Aviso aviso, Mensaje mensaje,
+                                  Set<TipoArchivo> formatos) {
         List<Adjunto> subidos = new ArrayList<>();
         alDeshacer(() -> subidos.forEach(this::borrarDeCloudinary));
         long marca = System.currentTimeMillis();
@@ -69,7 +75,7 @@ public class AdjuntoService {
                 MultipartFile archivo = archivos.get(i);
                 // Carpeta por institución: los archivos de cada cliente quedan separados
                 String publicId = "edutrack/inst-" + autor.getInstitucionId() + "/" + prefijo + "_" + marca + "_" + i;
-                var guardado = almacenamiento.subirPrivado(archivo, publicId, FORMATOS, MAX_BYTES);
+                var guardado = almacenamiento.subirPrivado(archivo, publicId, formatos, MAX_BYTES, MAX_BYTES_VIDEO);
                 subidos.add(Adjunto.builder()
                         .aviso(aviso)
                         .mensaje(mensaje)

@@ -20,7 +20,7 @@ public class AvisoRequest {
     @NotNull
     private AlcanceAviso alcance;
 
-    // SELECCION: ids de los estudiantes elegidos
+    // SELECCION: ids de las personas elegidas (estudiantes y, según el rol, empresas o supervisores)
     @Size(max = 500)
     private List<Long> estudianteIds;
 

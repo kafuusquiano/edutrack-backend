@@ -1,5 +1,6 @@
 package com.edutrack.modules.comunicacion.service;
-// Bandeja de avisos: coordinación, empresa o supervisor escriben a sus estudiantes, con adjuntos y confirmación de lectura
+// Bandeja de avisos con adjuntos (también video) y confirmación de lectura. Coordinación escribe a estudiantes,
+// empresas y supervisores; la empresa, a sus practicantes y sus supervisores; el supervisor, a sus practicantes.
 import com.edutrack.shared.exception.BadRequestException;
 import com.edutrack.shared.exception.ResourceNotFoundException;
 import com.edutrack.shared.exception.UnauthorizedException;
@@ -62,15 +63,15 @@ public class AvisoService {
 
     // ─── Quien envía ─────────────────────────────────────────────────────────
 
-    /** Alcances y estudiantes que puede elegir el usuario actual al redactar. */
+    /** Alcances y personas que puede elegir el usuario actual al redactar. */
     public OpcionesAvisoDTO opciones() {
         Usuario yo = controlAcceso.actual();
-        List<Usuario> estudiantes = estudiantesPosibles(yo);
+        List<Usuario> personas = personasPosibles(yo);
         List<String> carreras = yo.getRol().esCoordinacion()
-                ? estudiantes.stream().map(Usuario::getCarrera).filter(c -> c != null && !c.isBlank())
-                        .distinct().sorted().toList()
+                ? personas.stream().filter(u -> u.getRol() == Rol.ESTUDIANTE).map(Usuario::getCarrera)
+                        .filter(c -> c != null && !c.isBlank()).distinct().sorted().toList()
                 : List.of();
-        return new OpcionesAvisoDTO(alcancesDe(yo), estudiantes.stream().map(OpcionesAvisoDTO.Estudiante::de).toList(), carreras);
+        return new OpcionesAvisoDTO(alcancesDe(yo), personas.stream().map(OpcionesAvisoDTO.Persona::de).toList(), carreras);
     }
 
     @Transactional
@@ -83,37 +84,48 @@ public class AvisoService {
         limitador.verificar("avisos:" + yo.getId(), AVISOS_POR_HORA, Duration.ofHours(1),
                 "Enviaste muchos avisos en la última hora. Inténtalo más tarde.");
 
-        List<Usuario> posibles = estudiantesPosibles(yo);
+        List<Usuario> posibles = personasPosibles(yo);
+        List<Usuario> estudiantes = conRol(posibles, Rol.ESTUDIANTE);
         List<Usuario> destinatarios;
         String detalle;
         switch (req.getAlcance()) {
             case SELECCION -> {
                 Set<Long> ids = new LinkedHashSet<>(Optional.ofNullable(req.getEstudianteIds()).orElse(List.of()));
-                if (ids.isEmpty()) throw new BadRequestException("Elige al menos un estudiante");
+                if (ids.isEmpty()) throw new BadRequestException("Elige al menos un destinatario");
                 Map<Long, Usuario> porId = posibles.stream().collect(Collectors.toMap(Usuario::getId, u -> u));
                 if (!porId.keySet().containsAll(ids)) {
-                    throw new BadRequestException("Solo puedes enviar avisos a tus estudiantes");
+                    throw new BadRequestException("Solo puedes enviar avisos a las personas de tu lista");
                 }
                 destinatarios = ids.stream().map(porId::get).toList();
-                detalle = destinatarios.size() == 1 ? destinatarios.get(0).getNombre() : destinatarios.size() + " estudiantes";
+                boolean soloEstudiantes = destinatarios.stream().allMatch(u -> u.getRol() == Rol.ESTUDIANTE);
+                detalle = destinatarios.size() == 1 ? destinatarios.get(0).getNombre()
+                        : destinatarios.size() + (soloEstudiantes ? " estudiantes" : " personas");
             }
             case CARRERA -> {
                 String carrera = Optional.ofNullable(req.getCarrera()).map(String::trim).orElse("");
                 if (carrera.isEmpty()) throw new BadRequestException("Elige la carrera");
-                destinatarios = posibles.stream().filter(u -> carrera.equalsIgnoreCase(u.getCarrera())).toList();
+                destinatarios = estudiantes.stream().filter(u -> carrera.equalsIgnoreCase(u.getCarrera())).toList();
                 detalle = carrera;
             }
             case INSTITUCION -> {
-                destinatarios = posibles;
+                destinatarios = estudiantes;
                 detalle = "Todos los estudiantes";
             }
             case PRACTICANTES -> {
-                destinatarios = posibles;
+                destinatarios = estudiantes;
                 detalle = "Todos mis practicantes";
+            }
+            case EMPRESAS -> {
+                destinatarios = conRol(posibles, Rol.EMPRESA);
+                detalle = "Todas las empresas";
+            }
+            case SUPERVISORES -> {
+                destinatarios = conRol(posibles, Rol.SUPERVISOR_EMPRESA);
+                detalle = yo.getRol().esCoordinacion() ? "Todos los supervisores" : "Mis supervisores";
             }
             default -> throw new BadRequestException("Alcance no válido");
         }
-        if (destinatarios.isEmpty()) throw new BadRequestException("No hay estudiantes que cumplan ese criterio");
+        if (destinatarios.isEmpty()) throw new BadRequestException("No hay destinatarios que cumplan ese criterio");
 
         LocalDate limite = req.isRequiereAccion() ? req.getFechaLimite() : null;
         if (limite != null && limite.isBefore(LocalDate.now())) {
@@ -143,7 +155,7 @@ public class AvisoService {
                 Map.of("id", aviso.getId()));
         if (aviso.getImportante()) enviarCorreos(aviso, destinatarios);
 
-        log.info("Aviso {} enviado a {} estudiantes", aviso.getId(), destinatarios.size());
+        log.info("Aviso {} enviado a {} destinatarios", aviso.getId(), destinatarios.size());
         return AvisoDTO.enviado(aviso, adjuntos, destinatarios.size(), 0, 0);
     }
 
@@ -232,23 +244,48 @@ public class AvisoService {
 
     private List<AlcanceAviso> alcancesDe(Usuario u) {
         if (u.getRol() == null) return List.of();
-        if (u.getRol().esCoordinacion()) return List.of(AlcanceAviso.SELECCION, AlcanceAviso.CARRERA, AlcanceAviso.INSTITUCION);
-        if (u.getRol() == Rol.EMPRESA || u.getRol() == Rol.SUPERVISOR_EMPRESA) {
-            return List.of(AlcanceAviso.SELECCION, AlcanceAviso.PRACTICANTES);
+        if (u.getRol().esCoordinacion()) {
+            return List.of(AlcanceAviso.SELECCION, AlcanceAviso.CARRERA, AlcanceAviso.INSTITUCION,
+                    AlcanceAviso.EMPRESAS, AlcanceAviso.SUPERVISORES);
         }
+        if (u.getRol() == Rol.EMPRESA) {
+            return List.of(AlcanceAviso.SELECCION, AlcanceAviso.PRACTICANTES, AlcanceAviso.SUPERVISORES);
+        }
+        if (u.getRol() == Rol.SUPERVISOR_EMPRESA) return List.of(AlcanceAviso.SELECCION, AlcanceAviso.PRACTICANTES);
         return List.of();
     }
 
     /**
-     * Coordinación: los estudiantes activos y verificados de su institución.
-     * Empresa: sus practicantes con práctica aprobada o en curso. Supervisor: los que tiene asignados.
+     * A quién puede escribir cada rol:
+     *  - coordinación: estudiantes activos y verificados, cuentas de empresa y supervisores activos de su institución;
+     *  - empresa: sus practicantes con práctica aprobada o en curso y los supervisores activos de su empresa;
+     *  - supervisor: los practicantes que tiene asignados.
      */
-    private List<Usuario> estudiantesPosibles(Usuario u) {
+    private List<Usuario> personasPosibles(Usuario u) {
         if (u.getRol() == null) return List.of();
         if (u.getRol().esCoordinacion()) {
-            return usuarioApi.findByRolAndActivoTrueOrderByNombre(Rol.ESTUDIANTE).stream()
-                    .filter(e -> Boolean.TRUE.equals(e.getEmailVerificado())).toList();
+            List<Usuario> personas = new ArrayList<>(usuarioApi.findByRolAndActivoTrueOrderByNombre(Rol.ESTUDIANTE).stream()
+                    .filter(e -> Boolean.TRUE.equals(e.getEmailVerificado())).toList());
+            personas.addAll(usuarioApi.findByRolAndActivoTrueOrderByNombre(Rol.EMPRESA));
+            personas.addAll(usuarioApi.findByRolAndActivoTrueOrderByNombre(Rol.SUPERVISOR_EMPRESA));
+            return personas;
         }
+        List<Usuario> personas = new ArrayList<>(practicantesDe(u));
+        if (u.getRol() == Rol.EMPRESA && u.getEmpresa() != null) {
+            usuarioApi.findByEmpresaIdAndRol(u.getEmpresa().getId(), Rol.SUPERVISOR_EMPRESA).stream()
+                    .filter(s -> Boolean.TRUE.equals(s.getActivo()))
+                    .sorted(Comparator.comparing(Usuario::getNombre, String.CASE_INSENSITIVE_ORDER))
+                    .forEach(personas::add);
+        }
+        return personas;
+    }
+
+    private static List<Usuario> conRol(List<Usuario> personas, Rol rol) {
+        return personas.stream().filter(p -> p.getRol() == rol).toList();
+    }
+
+    /** Practicantes de la empresa (o asignados al supervisor) con práctica aprobada o en curso. */
+    private List<Usuario> practicantesDe(Usuario u) {
         List<Solicitud> practicas = switch (u.getRol()) {
             case EMPRESA -> u.getEmpresa() == null ? List.of() : solicitudApi.findByEmpresaId(u.getEmpresa().getId());
             case SUPERVISOR_EMPRESA -> solicitudApi.findBySupervisorId(u.getId());

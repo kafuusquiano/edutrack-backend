@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.zip.ZipInputStream;
 import java.util.zip.ZipEntry;
 import java.io.ByteArrayInputStream;
@@ -39,7 +40,11 @@ public class AlmacenamientoArchivos {
         WEBP("webp", "image/webp",    "image", new byte[]{'R', 'I', 'F', 'F'}),
         // Office moderno: un ZIP con estructura propia (Cloudinary los guarda como recurso "raw")
         DOCX("docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "raw", ZIP),
-        XLSX("xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",       "raw", ZIP);
+        XLSX("xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",       "raw", ZIP),
+        // Video (solo adjuntos de avisos): MP4 y MOV se reconocen por la caja "ftyp"; WebM por su cabecera EBML
+        MP4("mp4", "video/mp4",       "video", null),
+        MOV("mov", "video/quicktime", "video", null),
+        WEBM("webm", "video/webm",    "video", new byte[]{0x1A, 0x45, (byte) 0xDF, (byte) 0xA3});
 
         public final String extension;
         public final String mime;
@@ -57,15 +62,37 @@ public class AlmacenamientoArchivos {
             return this == JPG || this == PNG || this == WEBP;
         }
 
+        public boolean esVideo() {
+            return recurso.equals("video");
+        }
+
+        public static final Set<TipoArchivo> VIDEOS = Set.of(MP4, MOV, WEBM);
+
         static TipoArchivo detectar(byte[] contenido) {
+            TipoArchivo video = detectarVideo(contenido);
+            if (video != null) return video;
             TipoArchivo tipo = Arrays.stream(values())
-                    .filter(t -> contenido.length >= t.firma.length
+                    .filter(t -> t.firma != null && contenido.length >= t.firma.length
                             && Arrays.equals(Arrays.copyOf(contenido, t.firma.length), t.firma))
                     // RIFF también lo usan WAV/AVI: un WEBP lleva "WEBP" en los bytes 8-11
                     .filter(t -> t != WEBP || (contenido.length >= 12
                             && new String(contenido, 8, 4).equals("WEBP")))
                     .findFirst().orElse(null);
+            if (tipo == WEBM) {
+                // EBML también es Matroska (.mkv): solo se acepta si declara el tipo "webm"
+                String cabecera = new String(contenido, 0, Math.min(contenido.length, 64), StandardCharsets.ISO_8859_1);
+                return cabecera.contains("webm") ? WEBM : null;
+            }
             return tipo == DOCX ? detectarOffice(contenido) : tipo;
+        }
+
+        /** MP4/MOV: bytes 4-7 = "ftyp" y la marca en 8-11. HEIC y AVIF usan la misma caja pero son imágenes. */
+        private static TipoArchivo detectarVideo(byte[] contenido) {
+            if (contenido.length < 12) return null;
+            if (!new String(contenido, 4, 4, StandardCharsets.ISO_8859_1).equals("ftyp")) return null;
+            String marca = new String(contenido, 8, 4, StandardCharsets.ISO_8859_1);
+            if (Set.of("heic", "heix", "hevc", "mif1", "msf1", "avif", "avis").contains(marca)) return null;
+            return marca.equals("qt  ") ? MOV : MP4;
         }
 
         /** Un ZIP solo es Word o Excel si tiene su estructura interna, y se rechaza si trae macros. */
@@ -98,7 +125,7 @@ public class AlmacenamientoArchivos {
     /** Bytes de un archivo listos para enviar al navegador. */
     public record Contenido(byte[] bytes, String mime) {}
 
-    // PDF e imágenes se guardan como recurso "image" de Cloudinary; Word y Excel como "raw"
+    // PDF e imágenes se guardan como recurso "image" de Cloudinary; Word y Excel como "raw"; los videos como "video"
     private static final String RECURSO = "image";
     private static final String PRIVADO = "private";
     private static final String CARPETA_FOTOS = "edutrack/perfiles/usuario_";
@@ -118,7 +145,13 @@ public class AlmacenamientoArchivos {
      */
     public ArchivoPrivado subirPrivado(MultipartFile archivo, String publicId,
                                        Set<TipoArchivo> permitidos, long maxBytes) {
-        TipoArchivo tipo = validar(archivo, permitidos, maxBytes);
+        return subirPrivado(archivo, publicId, permitidos, maxBytes, maxBytes);
+    }
+
+    /** Igual, con un límite distinto para los videos (pesan más que un documento). */
+    public ArchivoPrivado subirPrivado(MultipartFile archivo, String publicId,
+                                       Set<TipoArchivo> permitidos, long maxBytes, long maxBytesVideo) {
+        TipoArchivo tipo = validar(archivo, permitidos, maxBytes, maxBytesVideo);
         // En "raw" la extensión forma parte del identificador (así se descarga con su nombre correcto)
         if (tipo.recurso.equals("raw")) publicId = publicId + "." + tipo.extension;
         try {
@@ -179,7 +212,8 @@ public class AlmacenamientoArchivos {
     // ─── Foto de perfil (pública: se muestra como avatar) ────────────────────
 
     public String subirFotoPerfil(MultipartFile file, Long usuarioId) {
-        validar(file, Set.of(TipoArchivo.JPG, TipoArchivo.PNG, TipoArchivo.WEBP), 2 * 1024 * 1024);
+        long max = 2 * 1024 * 1024;
+        validar(file, Set.of(TipoArchivo.JPG, TipoArchivo.PNG, TipoArchivo.WEBP), max, max);
         try {
             Map<?, ?> result = cloudinary.uploader().upload(file.getBytes(), ObjectUtils.asMap(
                     "public_id",     CARPETA_FOTOS + usuarioId,
@@ -204,12 +238,13 @@ public class AlmacenamientoArchivos {
 
     // ─── Internos ────────────────────────────────────────────────────────────
 
-    private TipoArchivo validar(MultipartFile archivo, Set<TipoArchivo> permitidos, long maxBytes) {
+    private TipoArchivo validar(MultipartFile archivo, Set<TipoArchivo> permitidos, long maxBytes, long maxBytesVideo) {
         if (archivo == null || archivo.isEmpty()) {
             throw new BadRequestException("El archivo está vacío");
         }
-        if (archivo.getSize() > maxBytes) {
-            throw new BadRequestException("El archivo no debe superar " + (maxBytes / (1024 * 1024)) + " MB");
+        long maximo = Math.max(maxBytes, maxBytesVideo);
+        if (archivo.getSize() > maximo) {
+            throw new BadRequestException("El archivo no debe superar " + (maximo / (1024 * 1024)) + " MB");
         }
         TipoArchivo tipo;
         try {
@@ -221,12 +256,17 @@ public class AlmacenamientoArchivos {
             String lista = permitidos.stream().map(t -> t.name()).sorted().collect(Collectors.joining(", "));
             throw new BadRequestException("Formato no permitido. Solo se aceptan: " + lista);
         }
+        long limite = tipo.esVideo() ? maxBytesVideo : maxBytes;
+        if (archivo.getSize() > limite) {
+            throw new BadRequestException((tipo.esVideo() ? "El video" : "El archivo") + " no debe superar "
+                    + (limite / (1024 * 1024)) + " MB");
+        }
         return tipo;
     }
 
     private byte[] descargar(String url) throws IOException, InterruptedException {
         HttpResponse<byte[]> resp = http.send(
-                HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(30)).build(),
+                HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(120)).build(),
                 HttpResponse.BodyHandlers.ofByteArray());
         if (resp.statusCode() != 200) {
             throw new IOException("Cloudinary respondió HTTP " + resp.statusCode());
