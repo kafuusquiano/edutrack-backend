@@ -3,7 +3,6 @@ package com.edutrack.modules.auditoria.controller;
 import com.edutrack.shared.response.ApiResponse;
 import com.edutrack.modules.auditoria.dto.LogAuditoriaDTO;
 import org.springframework.security.access.prepost.PreAuthorize;
-import com.edutrack.modules.auditoria.entity.LogAuditoria;
 import com.edutrack.modules.auditoria.service.AuditoriaService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;

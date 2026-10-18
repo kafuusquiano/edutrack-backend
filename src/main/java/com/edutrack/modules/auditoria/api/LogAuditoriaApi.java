@@ -3,7 +3,6 @@ package com.edutrack.modules.auditoria.api;
 import com.edutrack.modules.auditoria.entity.LogAuditoria;
 import com.edutrack.modules.auditoria.repository.LogAuditoriaRepository;
 import java.util.List;
-import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 

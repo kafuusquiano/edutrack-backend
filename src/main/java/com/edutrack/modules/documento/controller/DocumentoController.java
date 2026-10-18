@@ -3,7 +3,6 @@ package com.edutrack.modules.documento.controller;
 import com.edutrack.shared.response.ApiResponse;
 import com.edutrack.modules.documento.dto.DocumentoDTO;
 import org.springframework.security.access.prepost.PreAuthorize;
-import com.edutrack.modules.documento.entity.Documento;
 import com.edutrack.modules.documento.service.DocumentoService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;

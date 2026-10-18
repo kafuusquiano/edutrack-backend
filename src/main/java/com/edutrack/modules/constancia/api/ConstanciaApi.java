@@ -2,7 +2,6 @@ package com.edutrack.modules.constancia.api;
 
 import com.edutrack.modules.constancia.entity.Constancia;
 import com.edutrack.modules.constancia.repository.ConstanciaRepository;
-import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;

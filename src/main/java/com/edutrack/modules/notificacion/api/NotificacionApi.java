@@ -4,7 +4,6 @@ import com.edutrack.modules.notificacion.entity.Notificacion;
 import com.edutrack.modules.notificacion.repository.NotificacionRepository;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 

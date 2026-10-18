@@ -10,7 +10,9 @@ import java.time.LocalDateTime;
 // CV de un estudiante: archivo privado en Cloudinary, uno por estudiante
 @Entity
 @Table(name = "curriculums")
+// Igualdad por los campos propios (no los heredados de TenantEntity), como ya hacía Lombok por defecto
 @Data
+@EqualsAndHashCode(callSuper = false)
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder

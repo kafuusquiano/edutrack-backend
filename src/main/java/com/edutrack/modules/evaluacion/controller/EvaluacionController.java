@@ -4,7 +4,6 @@ import com.edutrack.shared.response.ApiResponse;
 import com.edutrack.modules.evaluacion.dto.EvaluacionResponseDTO;
 import org.springframework.security.access.prepost.PreAuthorize;
 import com.edutrack.modules.evaluacion.dto.EvaluacionDTO;
-import com.edutrack.modules.evaluacion.entity.Evaluacion;
 import com.edutrack.modules.evaluacion.service.EvaluacionService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;

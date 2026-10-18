@@ -12,7 +12,6 @@ import com.edutrack.modules.solicitud.spi.ConsultaCurriculum;
 import com.edutrack.shared.exception.ResourceNotFoundException;
 import com.edutrack.shared.exception.UnauthorizedException;
 import com.edutrack.modules.convenio.api.ConvenioApi;
-import com.edutrack.modules.empresa.api.EmpresaApi;
 import com.edutrack.modules.evaluacion.entity.Evaluacion;
 import com.edutrack.modules.evaluacion.entity.TipoEvaluacion;
 import com.edutrack.modules.solicitud.spi.ConsultaEvaluaciones;
@@ -44,7 +43,6 @@ public class SolicitudService {
 
     private final SolicitudRepository solicitudRepository;
     private final UsuarioApi usuarioApi;
-    private final EmpresaApi empresaApi;
     private final ConvenioApi convenioApi;
     private final NotificacionService notificacionService;
     private final ConsultaHorasAprobadas registroHorasApi;

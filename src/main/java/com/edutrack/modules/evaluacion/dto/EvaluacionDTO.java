@@ -1,8 +1,6 @@
 package com.edutrack.modules.evaluacion.dto;
 // DTO de evaluación
 import com.edutrack.modules.evaluacion.entity.TipoEvaluacion;
-import jakarta.validation.constraints.Max;
-import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 import java.util.Map;

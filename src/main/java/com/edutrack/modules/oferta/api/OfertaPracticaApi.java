@@ -4,7 +4,6 @@ import com.edutrack.modules.oferta.entity.OfertaPractica;
 import com.edutrack.modules.oferta.repository.OfertaPracticaRepository;
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 

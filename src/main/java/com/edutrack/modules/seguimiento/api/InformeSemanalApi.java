@@ -2,10 +2,7 @@ package com.edutrack.modules.seguimiento.api;
 
 import com.edutrack.modules.seguimiento.entity.InformeSemanal;
 import com.edutrack.modules.seguimiento.repository.InformeSemanalRepository;
-import java.time.LocalDate;
-import java.util.Collection;
 import java.util.List;
-import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 

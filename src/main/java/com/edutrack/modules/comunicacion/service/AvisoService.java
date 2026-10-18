@@ -10,7 +10,6 @@ import com.edutrack.modules.comunicacion.dto.AvisoDTO;
 import com.edutrack.modules.comunicacion.dto.AvisoRequest;
 import com.edutrack.modules.comunicacion.dto.DestinatarioDTO;
 import com.edutrack.modules.comunicacion.dto.OpcionesAvisoDTO;
-import com.edutrack.modules.comunicacion.entity.Adjunto;
 import com.edutrack.modules.comunicacion.entity.AlcanceAviso;
 import com.edutrack.modules.comunicacion.entity.Aviso;
 import com.edutrack.modules.comunicacion.entity.AvisoDestinatario;

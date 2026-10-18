@@ -3,7 +3,6 @@ package com.edutrack.modules.comunicacion.api;
 import com.edutrack.modules.comunicacion.entity.ConversacionLectura;
 import com.edutrack.modules.comunicacion.repository.ConversacionLecturaRepository;
 import java.util.List;
-import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 

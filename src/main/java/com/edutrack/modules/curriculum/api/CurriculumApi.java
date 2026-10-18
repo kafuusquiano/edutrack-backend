@@ -2,7 +2,6 @@ package com.edutrack.modules.curriculum.api;
 
 import com.edutrack.modules.curriculum.entity.Curriculum;
 import com.edutrack.modules.curriculum.repository.CurriculumRepository;
-import java.util.List;
 import java.util.Optional;
 import com.edutrack.modules.solicitud.spi.ConsultaCurriculum;
 import lombok.RequiredArgsConstructor;

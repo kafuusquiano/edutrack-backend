@@ -70,11 +70,11 @@ public class ClienteGemini {
             JsonNode parts = root.path("candidates").get(0)
                                  .path("content").path("parts");
             for (JsonNode part : parts) {
-                if (part.has("text")) return part.get("text").asText();
+                if (part.has("text")) return part.get("text").asString();
             }
             JsonNode error = root.path("error");
             if (!error.isMissingNode()) {
-                log.error("Gemini error: {}", error.path("message").asText());
+                log.error("Gemini error: {}", error.path("message").asString());
             }
         } catch (Exception e) {
             log.error("Error extrayendo texto: {}", e.getMessage());

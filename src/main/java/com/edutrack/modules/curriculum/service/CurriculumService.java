@@ -15,7 +15,6 @@ import com.edutrack.modules.notificacion.service.NotificacionService;
 import com.edutrack.modules.solicitud.api.SolicitudApi;
 import com.edutrack.modules.usuario.entity.Rol;
 import com.edutrack.modules.usuario.entity.Usuario;
-import com.edutrack.modules.usuario.api.UsuarioApi;
 import com.edutrack.security.ControlAcceso;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -38,7 +37,6 @@ public class CurriculumService {
 
     private final CurriculumRepository   curriculumRepository;
     private final SolicitudApi    solicitudApi;
-    private final UsuarioApi      usuarioApi;
     private final NotificacionApi notificacionApi;
     private final NotificacionService    notificacionService;
     private final AlmacenamientoArchivos almacenamiento;

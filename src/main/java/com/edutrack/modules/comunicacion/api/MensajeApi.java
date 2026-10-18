@@ -1,13 +1,8 @@
 package com.edutrack.modules.comunicacion.api;
 
 import com.edutrack.modules.comunicacion.entity.Mensaje;
-import com.edutrack.modules.comunicacion.entity.TipoMensaje;
 import com.edutrack.modules.comunicacion.repository.MensajeRepository;
-import com.edutrack.modules.documento.entity.TipoDocumento;
-import java.time.LocalDateTime;
-import java.util.Collection;
 import java.util.List;
-import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 

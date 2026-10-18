@@ -2,7 +2,6 @@ package com.edutrack.modules.empresa.api;
 
 import com.edutrack.modules.empresa.entity.Empresa;
 import com.edutrack.modules.empresa.repository.EmpresaRepository;
-import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;

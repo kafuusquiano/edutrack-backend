@@ -17,11 +17,15 @@ import java.util.List;
 
 @Entity
 @Table(name = "usuarios")
+// Igualdad por los campos propios (no los heredados de TenantEntity), como ya hacía Lombok por defecto
 @Data
+@EqualsAndHashCode(callSuper = false)
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
 public class Usuario extends TenantEntity implements UserDetails {
+
+    private static final long serialVersionUID = 1L;
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

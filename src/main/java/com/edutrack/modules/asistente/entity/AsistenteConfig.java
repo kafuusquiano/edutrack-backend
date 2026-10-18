@@ -7,7 +7,9 @@ import lombok.*;
 
 @Entity
 @Table(name = "asistente_config")
+// Igualdad por los campos propios (no los heredados de TenantEntity), como ya hacía Lombok por defecto
 @Data
+@EqualsAndHashCode(callSuper = false)
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder

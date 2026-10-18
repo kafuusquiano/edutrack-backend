@@ -237,7 +237,7 @@ public class DataSeeder implements CommandLineRunner {
         // ── 4. SOLICITUDES ────────────────────────────────────────────────────
 
         // Solicitud 1 — PENDIENTE (est3 → emp1)
-        Solicitud sol1 = solicitudRepo.save(Solicitud.builder()
+        solicitudRepo.save(Solicitud.builder()
                 .estudiante(est3)
                 .empresa(emp1)
                 .convenio(conv1)
@@ -274,7 +274,7 @@ public class DataSeeder implements CommandLineRunner {
                 .build());
 
         // Solicitud 4 — RECHAZADA (est3 → emp2)
-        Solicitud sol4 = solicitudRepo.save(Solicitud.builder()
+        solicitudRepo.save(Solicitud.builder()
                 .estudiante(est3)
                 .empresa(emp2)
                 .convenio(null)

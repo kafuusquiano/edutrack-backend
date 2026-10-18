@@ -6,7 +6,6 @@ import com.edutrack.modules.horas.dto.RevisionHorasDTO;
 import com.edutrack.modules.horas.dto.RegistroHorasResponseDTO;
 import org.springframework.security.access.prepost.PreAuthorize;
 import com.edutrack.modules.horas.dto.RegistroHorasDTO;
-import com.edutrack.modules.horas.entity.RegistroHoras;
 import com.edutrack.modules.horas.service.RegistroHorasService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;

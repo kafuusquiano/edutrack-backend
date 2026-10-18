@@ -13,7 +13,6 @@ import com.lowagie.text.pdf.PdfPTable;
 import com.lowagie.text.pdf.PdfWriter;
 import org.springframework.stereotype.Component;
 
-import javax.imageio.ImageIO;
 import java.awt.Color;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
@@ -25,7 +24,7 @@ import java.util.Map;
 @Component
 public class GeneradorConstanciaPdf {
 
-    private static final DateTimeFormatter FECHA = DateTimeFormatter.ofPattern("d 'de' MMMM 'de' yyyy", new Locale("es", "PE"));
+    private static final DateTimeFormatter FECHA = DateTimeFormatter.ofPattern("d 'de' MMMM 'de' yyyy", Locale.of("es", "PE"));
     private static final Color AZUL = new Color(26, 86, 219);
     private static final Color GRIS = new Color(100, 116, 139);
 
@@ -47,7 +46,7 @@ public class GeneradorConstanciaPdf {
             doc.addCreator("EduTrack");
             doc.open();
 
-            Paragraph institucion = new Paragraph(c.getInstitucionNombre().toUpperCase(new Locale("es")), INSTITUCION);
+            Paragraph institucion = new Paragraph(c.getInstitucionNombre().toUpperCase(Locale.of("es")), INSTITUCION);
             institucion.setAlignment(Element.ALIGN_CENTER);
             doc.add(institucion);
             Paragraph titulo = new Paragraph("CONSTANCIA DE PRÁCTICAS PREPROFESIONALES", TITULO);

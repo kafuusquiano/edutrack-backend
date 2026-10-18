@@ -1,7 +1,6 @@
 package com.edutrack.modules.convenio.api;
 
 import com.edutrack.modules.convenio.entity.Convenio;
-import com.edutrack.modules.convenio.entity.EstadoConvenio;
 import com.edutrack.modules.convenio.repository.ConvenioRepository;
 import java.time.LocalDate;
 import java.util.List;

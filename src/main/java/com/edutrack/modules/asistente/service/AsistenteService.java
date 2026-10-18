@@ -56,7 +56,7 @@ public class AsistenteService {
                 JsonNode error = root.path("error");
                 log.error("Gemini sin candidates. Error: {}", error.toString());
                 incidencias.registrar(TipoIncidencia.EDUBOT_NO_DISPONIBLE, "chat de EduBot",
-                        "EDUBOT|" + error.path("code").asText("sin código"), "Gemini respondió: " + error, java.util.Map.of());
+                        "EDUBOT|" + error.path("code").asString("sin código"), "Gemini respondió: " + error, java.util.Map.of());
                 return ChatResponse.builder()
                         .respuesta("Lo siento, el asistente no está disponible en este momento. Intenta de nuevo.")
                         .build();
@@ -69,7 +69,7 @@ public class AsistenteService {
             for (JsonNode part : parts) {
                 if (part.has("functionCall")) {
                     JsonNode fc           = part.get("functionCall");
-                    String   functionName = fc.get("name").asText();
+                    String   functionName = fc.get("name").asString();
                     JsonNode args         = fc.has("args") ? fc.get("args")
                                                            : objectMapper.createObjectNode();
 
@@ -142,7 +142,7 @@ public class AsistenteService {
         Map<String, Object> fcPartMap = new LinkedHashMap<>();
         fcPartMap.put("functionCall", Map.of("name", functionName, "args", args));
         if (functionCallPart.has("thoughtSignature")) {
-            fcPartMap.put("thoughtSignature", functionCallPart.get("thoughtSignature").asText());
+            fcPartMap.put("thoughtSignature", functionCallPart.get("thoughtSignature").asString());
         }
         contents.add(Map.of("role", "model", "parts", List.of(fcPartMap)));
 

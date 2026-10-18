@@ -1,7 +1,6 @@
 package com.edutrack.modules.empresa.controller;
 // Endpoints CRUD de empresas
 
-import com.edutrack.shared.exception.ResourceNotFoundException;
 import com.edutrack.security.ControlAcceso;
 import com.edutrack.modules.empresa.dto.MiembroEmpresaDTO;
 import com.edutrack.modules.auth.dto.InvitacionRequestDTO;
@@ -9,7 +8,6 @@ import com.edutrack.shared.response.ApiResponse;
 import com.edutrack.modules.empresa.dto.EmpresaDTO;
 import com.edutrack.modules.empresa.dto.EmpresaRequestDTO;
 import com.edutrack.modules.empresa.service.EmpresaService;
-import com.edutrack.modules.usuario.entity.Usuario;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;

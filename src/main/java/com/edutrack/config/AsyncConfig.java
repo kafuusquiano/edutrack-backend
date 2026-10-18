@@ -5,7 +5,6 @@ import com.edutrack.shared.tenant.TenantContext;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.aop.interceptor.AsyncUncaughtExceptionHandler;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.task.TaskDecorator;
@@ -36,8 +35,11 @@ public class AsyncConfig implements AsyncConfigurer {
     public static final String INCIDENCIAS_EXECUTOR = "incidenciasExecutor";
 
     // Perezoso: Incidencias se crea después de esta configuración
-    @Autowired
-    private ObjectProvider<Incidencias> incidencias;
+    private final ObjectProvider<Incidencias> incidencias;
+
+    public AsyncConfig(ObjectProvider<Incidencias> incidencias) {
+        this.incidencias = incidencias;
+    }
 
     @Bean(name = CORREO_EXECUTOR)
     public Executor correoExecutor() {

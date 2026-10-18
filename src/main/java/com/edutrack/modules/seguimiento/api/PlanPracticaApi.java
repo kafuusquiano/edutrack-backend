@@ -2,7 +2,6 @@ package com.edutrack.modules.seguimiento.api;
 
 import com.edutrack.modules.seguimiento.entity.PlanPractica;
 import com.edutrack.modules.seguimiento.repository.PlanPracticaRepository;
-import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;

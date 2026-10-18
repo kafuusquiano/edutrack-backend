@@ -59,9 +59,9 @@ public class EjecutorHerramientas {
                         yield error("permiso denegado");
                     RegistroHorasDTO dto = new RegistroHorasDTO();
                     dto.setSolicitudId(args.get("solicitud_id").asLong());
-                    dto.setFecha(LocalDate.parse(args.get("fecha").asText()));
+                    dto.setFecha(LocalDate.parse(args.get("fecha").asString()));
                     dto.setHoras(args.get("horas").asInt());
-                    dto.setDescripcion(args.get("descripcion").asText());
+                    dto.setDescripcion(args.get("descripcion").asString());
                     var reg = horasService.registrar(dto);
                     log.info("EduBot: horas registradas");
                     yield objectMapper.writeValueAsString(Map.of(
@@ -90,7 +90,7 @@ public class EjecutorHerramientas {
                     if (!Boolean.TRUE.equals(config.getPuedeCambiarEstados()))
                         yield error("permiso denegado");
                     Long   solId = args.get("solicitud_id").asLong();
-                    String est   = args.get("nuevo_estado").asText();
+                    String est   = args.get("nuevo_estado").asString();
                     solicitudService.updateEstado(solId, Map.of("estado", est), email);
                     log.info("EduBot: estado {} aplicado a solicitud {}", est, solId);
                     yield objectMapper.writeValueAsString(Map.of(

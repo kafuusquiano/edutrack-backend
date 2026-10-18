@@ -2,9 +2,7 @@ package com.edutrack.modules.comunicacion.api;
 
 import com.edutrack.modules.comunicacion.entity.Aviso;
 import com.edutrack.modules.comunicacion.repository.AvisoRepository;
-import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 

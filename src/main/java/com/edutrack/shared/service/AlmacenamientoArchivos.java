@@ -174,10 +174,10 @@ public class AlmacenamientoArchivos {
         TipoArchivo tipo = TipoArchivo.deExtension(formato);
         try {
             String firmada = cloudinary.privateDownload(publicId, tipo.recurso.equals("raw") ? "" : formato,
-                    ObjectUtils.asMap(
+                    new java.util.HashMap<String, Object>(Map.of(
                     "resource_type", tipo.recurso,
                     "type",          PRIVADO,
-                    "expires_at",    System.currentTimeMillis() / 1000 + 60));
+                    "expires_at",    System.currentTimeMillis() / 1000 + 60)));
             return new Contenido(descargar(firmada), tipo.mime);
         } catch (Exception e) {
             log.error("Error descargando archivo privado {}: {}", publicId, e.getMessage());

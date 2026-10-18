@@ -2,7 +2,6 @@ package com.edutrack.modules.reporte.service;
 // Lógica de agregación de datos y exportación Excel (Apache POI)
 import com.edutrack.modules.convenio.api.ConvenioApi;
 import com.edutrack.modules.horas.api.RegistroHorasApi;
-import com.edutrack.modules.institucion.service.InstitucionService;
 import com.edutrack.modules.reporte.dto.ReporteDTO;
 import com.edutrack.modules.solicitud.entity.EstadoSolicitud;
 import com.edutrack.modules.solicitud.entity.Solicitud;
@@ -17,7 +16,6 @@ import java.io.IOException;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -26,7 +24,6 @@ public class ReporteService {
     private final SolicitudApi    solicitudApi;
     private final ConvenioApi     convenioApi;
     private final RegistroHorasApi horasApi;
-    private final InstitucionService     institucionService;
     private final AnaliticaPracticas     analitica;
 
     public ReporteDTO getKPIs() {

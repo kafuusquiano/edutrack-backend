@@ -14,30 +14,31 @@ import java.time.Duration;
 import java.util.Map;
 
 @RestController
+@RequestMapping("/api")
 @RequiredArgsConstructor
 public class ConstanciaController {
 
     private final ConstanciaService constanciaService;
     private final LimitadorIntentos limitador;
 
-    @GetMapping("/api/constancias/solicitud/{solicitudId}")
+    @GetMapping("/constancias/solicitud/{solicitudId}")
     public ResponseEntity<ApiResponse<ConstanciaDTO>> obtener(@PathVariable Long solicitudId) {
         return ResponseEntity.ok(ApiResponse.ok(constanciaService.obtener(solicitudId)));
     }
 
-    @GetMapping("/api/constancias/solicitud/{solicitudId}/pdf")
+    @GetMapping("/constancias/solicitud/{solicitudId}/pdf")
     public ResponseEntity<byte[]> pdf(@PathVariable Long solicitudId) {
         return constanciaService.pdf(solicitudId).respuesta();
     }
 
-    @PatchMapping("/api/constancias/solicitud/{solicitudId}/anular")
+    @PatchMapping("/constancias/solicitud/{solicitudId}/anular")
     public ResponseEntity<ApiResponse<ConstanciaDTO>> anular(@PathVariable Long solicitudId,
                                                              @RequestBody Map<String, String> body) {
         return ResponseEntity.ok(ApiResponse.ok("Constancia anulada", constanciaService.anular(solicitudId, body.get("motivo"))));
     }
 
     // Pública: la consulta quien recibe la constancia (empleador, otra universidad). Limitada contra barridos.
-    @GetMapping("/api/public/constancias/{codigo}")
+    @GetMapping("/public/constancias/{codigo}")
     public ResponseEntity<ApiResponse<ConstanciaDTO>> verificar(@PathVariable String codigo, HttpServletRequest request) {
         limitador.verificar("verificar-constancia:" + IpCliente.de(request), 30, Duration.ofMinutes(10),
                 "Demasiadas consultas. Inténtalo de nuevo en unos minutos.");

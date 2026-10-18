@@ -9,7 +9,9 @@ import java.time.LocalDateTime;
 @Entity
 @Table(name = "empresas", uniqueConstraints =
         @UniqueConstraint(name = "uk_empresas_institucion_ruc", columnNames = {"institucion_id", "ruc"}))
+// Igualdad por los campos propios (no los heredados de TenantEntity), como ya hacía Lombok por defecto
 @Data
+@EqualsAndHashCode(callSuper = false)
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
