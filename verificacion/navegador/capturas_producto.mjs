@@ -3,8 +3,8 @@
 import fs from 'node:fs'
 import puppeteer from 'puppeteer-core'
 const salida = process.argv[2]; fs.mkdirSync(salida, { recursive: true })
-const API = 'http://localhost:8080/api', ORIGEN = 'http://localhost:5173'
-const QUIETO = '*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important} .ci-controles{display:none!important} [class*="chat-widget"],[class*="ChatWidget"],.cw-boton,.edubot-flotante{display:none!important}'
+const API = process.env.API || 'http://localhost:8080/api', ORIGEN = process.env.ORIGEN || 'http://localhost:5173'
+const QUIETO = '*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important} .ci-controles{display:none!important} [class*="chat-widget"],[class*="ChatWidget"],.cw-boton,.edubot-flotante,.chatwidget__fab{display:none!important}'
 const PANTALLAS = [
   ['estudiante1@test.com', 'estudiante123', '/estudiante/dashboard', 'estudiante'],
   ['empresa1@test.com', 'empresa123', '/empresa/dashboard', 'empresa'],
