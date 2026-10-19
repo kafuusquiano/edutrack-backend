@@ -83,7 +83,7 @@ public class CalendarioService {
         if (yo.getRol() == Rol.EMPRESA && yo.getEmpresa() != null) {
             convenioApi.findByEmpresaId(yo.getEmpresa().getId()).stream().filter(c -> Boolean.TRUE.equals(c.getActivo()))
                     .forEach(c -> eventos.add(new Evento(c.getFechaFin(), "CONVENIO", "Vence el convenio con la institución",
-                            c.getDescripcion(), null)));
+                            c.getDescripcion(), "convenios")));
             ofertaApi.findByEmpresaIdOrderByCreadoEnDesc(yo.getEmpresa().getId()).stream()
                     .filter(o -> o.getEstado() == OfertaPractica.Estado.ABIERTA)
                     .forEach(o -> eventos.add(new Evento(o.getCierrePostulacion(), "OFERTA", "Cierra tu oferta: " + o.getTitulo(),
@@ -98,7 +98,7 @@ public class CalendarioService {
                         s.getEmpresa().getNombre(), "practicas?solicitud=" + s.getId())));
         convenioApi.findAll().stream().filter(c -> Boolean.TRUE.equals(c.getActivo()))
                 .forEach(c -> eventos.add(new Evento(c.getFechaFin(), "CONVENIO", "Vence el convenio con " + c.getEmpresa().getNombre(),
-                        c.getDescripcion(), null)));
+                        c.getDescripcion(), "convenios")));
         avisoApi.findByAutorIdOrderByCreadoEnDesc(yo.getId()).stream().filter(a -> a.getFechaLimite() != null)
                 .forEach(a -> eventos.add(new Evento(a.getFechaLimite(), "AVISO", a.getTitulo(), "Fecha límite de tu aviso · "
                         + a.getAlcanceDetalle(), "avisos")));
