@@ -29,12 +29,21 @@ public class EjecutorHerramientas {
     private final RegistroHorasService horasService;
     private final UsuarioApi           usuarioApi;
     private final ObjectMapper         objectMapper;
+    private final ClienteGemini        gemini;
 
     public String ejecutarFuncion(String nombre, JsonNode args,
                                    String email, Usuario usuario,
                                    AsistenteConfig config) {
         try {
             return switch (nombre) {
+
+                case "buscar_en_internet" -> {
+                    String consulta = args.path("consulta").asString("").strip();
+                    if (consulta.isEmpty()) yield error("consulta vacía");
+                    if (consulta.length() > 300) consulta = consulta.substring(0, 300);
+                    ClienteGemini.Busqueda b = gemini.buscarEnInternet(consulta);
+                    yield objectMapper.writeValueAsString(Map.of("resultado", b.texto(), "fuentes", b.fuentes()));
+                }
 
                 case "obtener_solicitudes" -> {
                     if (!Boolean.TRUE.equals(config.getPuedeVerSolicitudes()))

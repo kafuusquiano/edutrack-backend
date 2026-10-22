@@ -1,5 +1,6 @@
 package com.edutrack.modules.asistente.service;
 
+import com.edutrack.modules.asistente.dto.Fuente;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -12,6 +13,9 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 /** Llamada HTTP a la API de Gemini (con reintentos ante 503) y lectura del texto de la respuesta. */
 @Component
@@ -63,6 +67,43 @@ public class ClienteGemini {
         }
 
         return "{\"error\": {\"code\": 503, \"message\": \"Servicio no disponible tras 3 intentos\"}}";
+    }
+
+    /** Resultado de una búsqueda con Google: respuesta redactada por Gemini y las páginas en que se basó. */
+    public record Busqueda(String texto, List<Fuente> fuentes) {}
+
+    /**
+     * Llamada aparte con la herramienta google_search (grounding). Va separada de las funciones de EduTrack para no
+     * depender de que el modelo admita ambas herramientas en la misma petición.
+     */
+    public Busqueda buscarEnInternet(String consulta) throws Exception {
+        Map<String, Object> body = Map.of(
+                "contents", List.of(Map.of("role", "user", "parts", List.of(Map.of("text",
+                        "Responde en español, en pocas oraciones y con datos verificables: " + consulta)))),
+                "tools", List.of(Map.of("google_search", Map.of())),
+                "generationConfig", Map.of("temperature", 0.3, "maxOutputTokens", 800));
+        JsonNode root = objectMapper.readTree(callGemini(objectMapper.writeValueAsString(body)));
+
+        StringBuilder texto = new StringBuilder();
+        JsonNode candidato = root.path("candidates").path(0);
+        for (JsonNode part : candidato.path("content").path("parts")) {
+            if (part.has("text")) texto.append(part.get("text").asString());
+        }
+        if (texto.isEmpty()) {
+            log.warn("Búsqueda sin texto: {}", root.path("error").path("message").asString(""));
+            return new Busqueda("No encontré información en este momento.", List.of());
+        }
+
+        // Fuentes únicas, como máximo 5
+        Map<String, Fuente> fuentes = new LinkedHashMap<>();
+        for (JsonNode chunk : candidato.path("groundingMetadata").path("groundingChunks")) {
+            JsonNode web = chunk.path("web");
+            String url = web.path("uri").asString("");
+            if (!url.isBlank() && fuentes.size() < 5) {
+                fuentes.putIfAbsent(url, new Fuente(web.path("title").asString(url), url));
+            }
+        }
+        return new Busqueda(texto.toString().strip(), List.copyOf(fuentes.values()));
     }
 
     public String extraerTexto(JsonNode root) {

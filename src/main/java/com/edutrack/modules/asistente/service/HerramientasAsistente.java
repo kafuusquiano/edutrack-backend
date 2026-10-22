@@ -19,6 +19,18 @@ public class HerramientasAsistente {
         Rol rol = usuario.getRol();
 
         // ── TODOS LOS ROLES ───────────────────────────────────────────────────
+        // Búsqueda en Google: no lee datos de EduTrack, por eso no depende de los permisos del asistente
+        declarations.add(tool(
+                "buscar_en_internet",
+                "Busca en Google información general o actual que no está en EduTrack: noticias, fechas, datos "
+                + "públicos, definiciones, consejos o cualquier tema de cultura general. No la uses para datos de "
+                + "la práctica del usuario (solicitudes, horas, documentos).",
+                Map.of("type", "object",
+                        "properties", Map.of("consulta", Map.of("type", "string",
+                                "description", "Pregunta a buscar, redactada en español")),
+                        "required", List.of("consulta"))
+        ));
+
         if (Boolean.TRUE.equals(config.getPuedeVerSolicitudes())) {
             declarations.add(tool(
                     "obtener_solicitudes",

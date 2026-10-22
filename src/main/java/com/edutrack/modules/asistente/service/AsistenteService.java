@@ -4,6 +4,7 @@ import com.edutrack.shared.incidencias.TipoIncidencia;
 import com.edutrack.shared.incidencias.Incidencias;
 import com.edutrack.modules.asistente.dto.ChatRequest;
 import com.edutrack.modules.asistente.dto.ChatResponse;
+import com.edutrack.modules.asistente.dto.Fuente;
 import com.edutrack.modules.asistente.entity.AsistenteConfig;
 import com.edutrack.modules.solicitud.service.SolicitudService;
 import com.edutrack.modules.usuario.entity.Usuario;
@@ -76,6 +77,7 @@ public class AsistenteService {
                     log.info("EduBot function call: {} args: {}", functionName, args);
 
                     String resultado = ejecutor.ejecutarFuncion(functionName, args, email, usuario, config);
+                    boolean busqueda = "buscar_en_internet".equals(functionName);
 
                     // Segunda llamada con el resultado — pasamos el part completo
                     String respuestaFinal = callGeminiConResultado(
@@ -84,7 +86,8 @@ public class AsistenteService {
 
                     return ChatResponse.builder()
                             .respuesta(respuestaFinal)
-                            .accionEjecutada(functionName)
+                            .accionEjecutada(busqueda ? null : functionName)
+                            .fuentes(busqueda ? fuentesDe(resultado) : null)
                             .build();
                 }
             }
@@ -113,7 +116,7 @@ public class AsistenteService {
 
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("system_instruction", Map.of(
-                "parts", List.of(Map.of("text", buildSystemPrompt(usuario, config)))
+                "parts", List.of(Map.of("text", buildSystemPrompt(usuario, config, Boolean.TRUE.equals(request.getVoz()))))
         ));
         body.put("contents", contents);
         body.put("generationConfig", Map.of(
@@ -168,7 +171,7 @@ public class AsistenteService {
 
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("system_instruction", Map.of(
-                "parts", List.of(Map.of("text", buildSystemPrompt(usuario, config)))
+                "parts", List.of(Map.of("text", buildSystemPrompt(usuario, config, Boolean.TRUE.equals(request.getVoz()))))
         ));
         body.put("contents", contents);
         body.put("generationConfig", Map.of(
@@ -193,7 +196,7 @@ public class AsistenteService {
 
     // ── System prompt ─────────────────────────────────────────────────────────
 
-    private String buildSystemPrompt(Usuario usuario, AsistenteConfig config) {
+    private String buildSystemPrompt(Usuario usuario, AsistenteConfig config, boolean voz) {
         String solicitudesInfo = "Sin solicitudes activas";
         if (Boolean.TRUE.equals(config.getPuedeVerSolicitudes())) {
             try {
@@ -227,19 +230,26 @@ public class AsistenteService {
                 %s
 
                 INSTRUCCIONES:
-                - Responde en español, claro y conciso (máximo 3 oraciones)
+                - Responde en español, claro y conciso (máximo 3 oraciones; hasta 5 si explicas un tema general)
+                - También respondes preguntas generales o personales (estudios, cultura general, consejos,
+                  explicaciones). Si la respuesta depende de información actual o que cambia (noticias, fechas,
+                  datos públicos), usa buscar_en_internet y no inventes
                 - Para registrar horas o cambiar estados: muestra un resumen y pide confirmación antes de ejecutar
                 - Si el usuario confirma con "sí", "confirmo" o similar, ejecuta la función
                 - Si un permiso está desactivado, indica al usuario que lo active en Configuración → Asistente IA
-                - Puedes interactuar por voz: el usuario activa el micrófono 🎙 en el chat
-                - Nunca inventes datos; usa solo las funciones disponibles
-                """.formatted(
+                - Para los datos de la práctica del usuario usa solo las funciones de EduTrack; nunca los inventes
+                - El usuario puede conversar contigo por voz con el botón «Conversar por voz» del chat
+                %s""".formatted(
                 nombreInstitucion(usuario),
                 usuario.getNombre(),
                 usuario.getRol(),
                 usuario.getCarrera() != null ? usuario.getCarrera() : "No especificada",
                 LocalDate.now(),
-                solicitudesInfo
+                solicitudesInfo,
+                voz ? """
+                      - MODO VOZ: tu respuesta se leerá en voz alta. Escribe texto plano en 1 a 3 oraciones, sin
+                        listas, viñetas, asteriscos, emojis ni enlaces; di las fechas y cantidades con palabras naturales
+                      """ : ""
         );
     }
 
@@ -253,6 +263,19 @@ public class AsistenteService {
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────────
+
+    /** Fuentes que devolvió buscar_en_internet (lista vacía si la búsqueda no trajo ninguna). */
+    private List<Fuente> fuentesDe(String resultado) {
+        List<Fuente> fuentes = new ArrayList<>();
+        try {
+            for (JsonNode f : objectMapper.readTree(resultado).path("fuentes")) {
+                fuentes.add(new Fuente(f.path("titulo").asString(""), f.path("url").asString("")));
+            }
+        } catch (Exception e) {
+            log.warn("No se pudieron leer las fuentes de la búsqueda: {}", e.getMessage());
+        }
+        return fuentes;
+    }
 
     private List<Map<String, Object>> buildContents(ChatRequest request) {
         List<Map<String, Object>> contents = new ArrayList<>();
