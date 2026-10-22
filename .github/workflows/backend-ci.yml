@@ -1,0 +1,31 @@
+# Integración continua del backend: en cada push y Pull Request a main compila con Java 21, ejecuta las pruebas
+# unitarias y las 7 reglas de arquitectura (ArchUnit) y construye la imagen Docker que despliega Render.
+# Las suites de verificación (verificacion/) no corren aquí: necesitan MySQL con el seeder y se ejecutan en local.
+name: backend-ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build:
+    name: Compilar, probar y empaquetar
+    runs-on: ubuntu-latest
+    steps:
+      - name: Obtener el código
+        uses: actions/checkout@v4
+
+      - name: Preparar Java 21 (Temurin) con caché de Maven
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Compilar, pruebas unitarias y reglas de arquitectura (ArchUnit)
+        run: mvn -B clean package
+
+      - name: Construir la imagen Docker
+        run: docker build -t edutrack-backend:${{ github.sha }} .
