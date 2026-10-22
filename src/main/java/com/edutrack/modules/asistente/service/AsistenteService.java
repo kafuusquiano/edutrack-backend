@@ -180,6 +180,8 @@ public class AsistenteService {
         ));
         if (!declarations.isEmpty()) {
             body.put("tools", List.of(Map.of("function_declarations", declarations)));
+            // La segunda llamada debe responder en texto: una nueva llamada a función no se ejecutaría
+            body.put("tool_config", Map.of("function_calling_config", Map.of("mode", "NONE")));
         }
 
         String raw    = gemini.callGemini(objectMapper.writeValueAsString(body));

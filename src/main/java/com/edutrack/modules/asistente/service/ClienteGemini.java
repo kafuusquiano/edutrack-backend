@@ -90,8 +90,10 @@ public class ClienteGemini {
             if (part.has("text")) texto.append(part.get("text").asString());
         }
         if (texto.isEmpty()) {
+            // Sin búsqueda (p. ej. cuota de Google Search agotada en el plan gratuito): texto null y quien llama
+            // le pide al modelo que responda con su conocimiento general
             log.warn("Búsqueda sin texto: {}", root.path("error").path("message").asString(""));
-            return new Busqueda("No encontré información en este momento.", List.of());
+            return new Busqueda(null, List.of());
         }
 
         // Fuentes únicas, como máximo 5

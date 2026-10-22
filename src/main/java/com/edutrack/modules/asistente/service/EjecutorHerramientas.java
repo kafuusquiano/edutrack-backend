@@ -42,6 +42,13 @@ public class EjecutorHerramientas {
                     if (consulta.isEmpty()) yield error("consulta vacía");
                     if (consulta.length() > 300) consulta = consulta.substring(0, 300);
                     ClienteGemini.Busqueda b = gemini.buscarEnInternet(consulta);
+                    if (b.texto() == null) {
+                        yield objectMapper.writeValueAsString(Map.of(
+                                "resultado", "La búsqueda en internet no está disponible ahora. Responde con tu "
+                                        + "conocimiento general, sin volver a buscar, y aclara en una frase que el dato "
+                                        + "podría no estar actualizado.",
+                                "fuentes", List.of()));
+                    }
                     yield objectMapper.writeValueAsString(Map.of("resultado", b.texto(), "fuentes", b.fuentes()));
                 }
 
