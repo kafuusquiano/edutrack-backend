@@ -9,6 +9,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
+import tools.jackson.databind.ObjectMapper;
 
 import java.util.Map;
 import java.util.Properties;
@@ -18,6 +19,8 @@ import java.util.Properties;
  * así cambiar de proveedor no exige tocar código. Antes estaban fijas aquí: se ignoraba la configuración,
  * ssl.trust apuntaba siempre a smtp.gmail.com y mail.debug=true volcaba al log la conversación SMTP completa,
  * incluida la autenticación (contraseña en base64).
+ * Con BREVO_API_KEY los correos salen por la API HTTPS de Brevo en lugar de SMTP (hosting que bloquea los puertos
+ * SMTP, como el plan gratis de Render); ver EnvioCorreoBrevo.
  */
 @Slf4j
 @Configuration
@@ -39,8 +42,15 @@ public class MailConfig {
     @Value("${app.mail.debug:false}")
     private boolean debug;
 
+    @Value("${app.mail.brevo-api-key:}")
+    private String brevoApiKey;
+
     @Bean
-    public JavaMailSender javaMailSender(Environment env) {
+    public JavaMailSender javaMailSender(Environment env, ObjectMapper json) {
+        if (!brevoApiKey.isBlank()) {
+            log.info("Correo: API HTTPS de Brevo (sin SMTP)");
+            return new EnvioCorreoBrevo(brevoApiKey, json);
+        }
         JavaMailSenderImpl mailSender = new JavaMailSenderImpl();
         mailSender.setHost(host);
         mailSender.setPort(port);
