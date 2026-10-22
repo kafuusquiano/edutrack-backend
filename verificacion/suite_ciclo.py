@@ -5,12 +5,25 @@ Las horas requeridas de la institución se bajan a 45 durante la prueba (la rest
 """
 import random
 import re
+from datetime import date, timedelta
 
 from comun import codigo_invitacion, descargar, llamar, login, sql
 
 NOMBRE = "ciclo"
 CLAVE = "Prueba123!"
-D1, D2 = "2026-10-01", "2026-10-02"
+
+
+def _dias_libres():
+    """Dos días ya pasados de la práctica 2 sin horas registradas: el seeder crea horas con fechas relativas a hoy,
+    así que una fecha fija puede caer en un día ocupado (y el máximo de 12 h diarias rechazaría el registro)."""
+    ocupados = set(sql("SELECT fecha FROM registro_horas WHERE solicitud_id = 2").split())
+    inicio = date.fromisoformat(sql("SELECT fecha_inicio FROM solicitudes WHERE id = 2"))
+    dia, libres = date.today() - timedelta(days=1), []
+    while dia >= inicio and len(libres) < 2:
+        if dia.isoformat() not in ocupados:
+            libres.append(dia.isoformat())
+        dia -= timedelta(days=1)
+    return libres
 
 
 def _notificaciones(token, titulo):
@@ -41,6 +54,7 @@ def ejecutar(r):
 
 
 def _horas(r, coord, emp1, emp2, sup, est1, est2):
+    D1, D2 = _dias_libres()
     registrar = lambda token, fecha, horas, desc="Desarrollo del módulo": llamar(
         "POST", "/horas", token, {"solicitudId": 2, "fecha": fecha, "horas": horas, "descripcion": desc})
     total = lambda: llamar("GET", "/horas/total/2", est1)[1].get("data") or {}
