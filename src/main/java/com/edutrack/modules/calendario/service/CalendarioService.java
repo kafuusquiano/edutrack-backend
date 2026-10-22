@@ -68,8 +68,7 @@ public class CalendarioService {
                 .forEach(d -> eventos.add(new Evento(d.getAviso().getFechaLimite(), "AVISO", d.getAviso().getTitulo(),
                         "Fecha límite · " + d.getAviso().getAutor().getNombre(), "avisos?aviso=" + d.getAviso().getId())));
         ofertaApi.findByEstadoAndCierrePostulacionGreaterThanEqualOrderByCreadoEnDesc(OfertaPractica.Estado.ABIERTA, LocalDate.now())
-                .stream().filter(o -> o.getCarreras() == null || (yo.getCarrera() != null
-                        && Arrays.stream(o.getCarreras().split("\\|")).anyMatch(c -> c.equalsIgnoreCase(yo.getCarrera()))))
+                .stream().filter(o -> o.dirigidaA(yo.getCarrera()))
                 .forEach(o -> eventos.add(new Evento(o.getCierrePostulacion(), "OFERTA", "Cierra la oferta: " + o.getTitulo(),
                         o.getEmpresa().getNombre(), "ofertas?oferta=" + o.getId())));
     }

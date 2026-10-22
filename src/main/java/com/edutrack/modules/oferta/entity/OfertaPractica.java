@@ -11,6 +11,8 @@ import org.hibernate.type.SqlTypes;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.LinkedHashSet;
+import java.util.Set;
 
 /** Vacante de prácticas que publica una empresa con convenio vigente; los estudiantes postulan desde ella. */
 @Entity
@@ -58,9 +60,13 @@ public class OfertaPractica extends TenantEntity {
     @Column(nullable = false)
     private Integer vacantes;
 
-    /** Carreras a las que va dirigida, separadas por "|". null = todas. */
-    @Column(length = 500)
-    private String carreras;
+    /** Carreras a las que va dirigida (tabla oferta_carreras, V16). Vacía = todas. */
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "oferta_carreras", joinColumns = @JoinColumn(name = "oferta_id"))
+    @Column(name = "carrera", nullable = false, length = 100)
+    @OrderBy
+    @Builder.Default
+    private Set<String> carreras = new LinkedHashSet<>();
 
     @Column(nullable = false)
     private LocalDate fechaInicio;
@@ -87,6 +93,12 @@ public class OfertaPractica extends TenantEntity {
     @PrePersist
     protected void onCreate() {
         creadoEn = LocalDateTime.now();
+    }
+
+    /** Sin carreras = abierta a todas; si no, compara sin distinguir mayúsculas. */
+    public boolean dirigidaA(String carrera) {
+        if (carreras.isEmpty()) return true;
+        return carrera != null && carreras.stream().anyMatch(c -> c.equalsIgnoreCase(carrera));
     }
 
     /** Abierta y dentro del plazo de postulación. */

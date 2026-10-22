@@ -7,7 +7,6 @@ import lombok.Data;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.Arrays;
 import java.util.List;
 
 @Data
@@ -49,7 +48,7 @@ public class OfertaDTO {
                 .area(o.getArea())
                 .modalidad(o.getModalidad())
                 .vacantes(o.getVacantes())
-                .carreras(o.getCarreras() == null ? List.of() : Arrays.asList(o.getCarreras().split("\\|")))
+                .carreras(List.copyOf(o.getCarreras()))
                 .fechaInicio(o.getFechaInicio())
                 .fechaFin(o.getFechaFin())
                 .cierrePostulacion(o.getCierrePostulacion())

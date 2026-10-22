@@ -147,10 +147,12 @@ public class OfertaService {
         o.setArea(limpiar(req.getArea()));
         o.setModalidad(req.getModalidad());
         o.setVacantes(req.getVacantes());
+        // Sin repetir ignorando mayúsculas: la clave (oferta_id, carrera) de oferta_carreras no las distingue
+        Set<String> vistas = new HashSet<>();
         List<String> carreras = Optional.ofNullable(req.getCarreras()).orElse(List.of()).stream()
-                .map(String::strip).filter(c -> !c.isEmpty()).distinct().toList();
-        if (carreras.stream().anyMatch(c -> c.contains("|"))) throw new BadRequestException("Nombre de carrera no válido");
-        o.setCarreras(carreras.isEmpty() ? null : String.join("|", carreras));
+                .map(String::strip).filter(c -> !c.isEmpty()).filter(c -> vistas.add(c.toLowerCase(Locale.ROOT))).toList();
+        o.getCarreras().clear();
+        o.getCarreras().addAll(carreras);
         o.setFechaInicio(req.getFechaInicio());
         o.setFechaFin(req.getFechaFin());
         o.setCierrePostulacion(req.getCierrePostulacion());
@@ -191,8 +193,7 @@ public class OfertaService {
     }
 
     private static boolean paraCarrera(OfertaPractica o, String carrera) {
-        if (o.getCarreras() == null) return true;
-        return carrera != null && Arrays.stream(o.getCarreras().split("\\|")).anyMatch(c -> c.equalsIgnoreCase(carrera));
+        return o.dirigidaA(carrera);
     }
 
     private List<OfertaDTO> conPostulantes(List<OfertaPractica> ofertas) {
