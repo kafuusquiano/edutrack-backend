@@ -55,7 +55,8 @@ if [ "${BACKUP_PASSPHRASE:-}" != "" ]; then
   rm -f "$archivo"
   archivo="$archivo.gpg"
 fi
-sha256sum "$archivo" > "$archivo.sha256"
+# Solo el nombre (sin carpeta): restaurar_bd.sh lo comprueba desde la carpeta del respaldo
+(cd "$(dirname "$archivo")" && sha256sum "$(basename "$archivo")" > "$(basename "$archivo").sha256")
 
 tamano=$(du -h "$archivo" | cut -f1)
 log INFO "fin: $archivo ($tamano, $tablas tablas, $(( $(date +%s) - inicio )) s)"
