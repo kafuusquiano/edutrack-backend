@@ -32,7 +32,7 @@ public class ConvenioVencimientoScheduler {
     private final InstitucionService  institucionService;
     private final Incidencias incidencias;
 
-    @Scheduled(cron = "0 0 8 * * *")
+    @Scheduled(cron = "0 0 8 * * *", zone = "America/Lima")
     public void verificarConvenios() {
         log.info("=== Scheduler: Verificando convenios por vencer ===");
 

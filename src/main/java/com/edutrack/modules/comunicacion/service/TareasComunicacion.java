@@ -79,7 +79,7 @@ public class TareasComunicacion {
     }
 
     /** Todos los días a las 04:15: se borra lo que superó el plazo de conservación, archivos incluidos. */
-    @Scheduled(cron = "0 15 4 * * *")
+    @Scheduled(cron = "0 15 4 * * *", zone = "America/Lima")
     @Transactional
     public void aplicarRetencion() {
         LocalDateTime limite = LocalDateTime.now().minusDays(DIAS_RETENCION);

@@ -43,7 +43,7 @@ public class RecordatoriosDiarios {
     private final Incidencias incidencias;
 
     /** Todos los días a las 8:00, institución por institución (las notificaciones quedan en la suya). */
-    @Scheduled(cron = "0 0 8 * * *")
+    @Scheduled(cron = "0 0 8 * * *", zone = "America/Lima")
     public void ejecutar() {
         for (Institucion institucion : institucionService.getActivas()) {
             TenantContext.set(institucion.getId());

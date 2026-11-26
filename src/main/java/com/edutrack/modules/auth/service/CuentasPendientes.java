@@ -52,7 +52,7 @@ public class CuentasPendientes {
     }
 
     // Todos los días a las 03:30: sin petición no hay institución en contexto, así que ve todas
-    @Scheduled(cron = "0 30 3 * * *")
+    @Scheduled(cron = "0 30 3 * * *", zone = "America/Lima")
     @Transactional
     public void eliminarAntiguas() {
         var antiguas = usuarioApi.findByEmailVerificadoFalseAndActivoTrueAndProveedorAndCreadoEnBefore(

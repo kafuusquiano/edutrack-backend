@@ -37,7 +37,7 @@ public class RecordatoriosSeguimiento {
     private final Incidencias incidencias;
 
     /** Lunes a las 9:00. Cada institución por separado: las notificaciones deben quedar en la suya. */
-    @Scheduled(cron = "0 0 9 * * MON")
+    @Scheduled(cron = "0 0 9 * * MON", zone = "America/Lima")
     public void recordarRevisiones() {
         for (Institucion institucion : institucionService.getActivas()) {
             TenantContext.set(institucion.getId());

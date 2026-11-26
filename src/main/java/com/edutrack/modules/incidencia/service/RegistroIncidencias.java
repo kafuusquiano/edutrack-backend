@@ -184,7 +184,7 @@ public class RegistroIncidencias {
     }
 
     /** Conservación: 6 meses */
-    @Scheduled(cron = "0 45 4 * * *")
+    @Scheduled(cron = "0 45 4 * * *", zone = "America/Lima")
     @Transactional
     public void borrarAntiguas() {
         int n = repositorio.borrarAnteriores(LocalDateTime.now().minusMonths(6));

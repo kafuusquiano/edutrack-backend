@@ -24,17 +24,17 @@ código distinto de 0 si algo falla, para que el cron lo marque como fallido.
 | Respaldo de la BD + prueba de restauración | GitHub Actions `respaldo-bd.yml` | Diario 03:00 |
 | Chequeo de salud de producción | GitHub Actions `salud-produccion.yml` | Cada hora (minuto 17) |
 | Monitoreo externo | UptimeRobot (API y web) | Cada 5 min |
-| Borrar cuentas pendientes antiguas | Backend `CuentasPendientes` | Diario 03:30 (*) |
-| Retención de mensajes y archivos | Backend `TareasComunicacion` | Diario 04:15 (*) |
-| Borrar incidencias de más de 6 meses | Backend `RegistroIncidencias` | Diario 04:45 (*) |
-| Recordatorios del calendario y de convenios por vencer | Backend `RecordatoriosDiarios`, `ConvenioVencimientoScheduler` | Diario 08:00 (*) |
-| Recordatorios de evaluación | Backend `RecordatoriosEvaluacion` | Diario 10:00 (*) |
-| Recordatorio de revisión de seguimiento | Backend `RecordatoriosSeguimiento` | Lunes 09:00 (*) |
+| Borrar cuentas pendientes antiguas | Backend `CuentasPendientes` | Diario 03:30 |
+| Retención de mensajes y archivos | Backend `TareasComunicacion` | Diario 04:15 |
+| Borrar incidencias de más de 6 meses | Backend `RegistroIncidencias` | Diario 04:45 |
+| Recordatorios del calendario y de convenios por vencer | Backend `RecordatoriosDiarios`, `ConvenioVencimientoScheduler` | Diario 08:00 |
+| Recordatorios de evaluación | Backend `RecordatoriosEvaluacion` | Diario 10:00 |
+| Recordatorio de revisión de seguimiento | Backend `RecordatoriosSeguimiento` | Lunes 09:00 |
 | Resumen de mensajes sin leer | Backend `TareasComunicacion` | Cada 10 min |
 | Limpieza del limitador de intentos | Backend `LimitadorIntentos` | Cada 10 min |
 
-(*) Las tareas `@Scheduled` usan la zona horaria del servidor. Render trabaja en UTC, así que en producción corren
-5 horas antes de la hora de Lima indicada (por ejemplo, 08:00 UTC son las 03:00 en Lima).
+Las tareas `@Scheduled` con cron llevan `zone = "America/Lima"`: corren a la hora de Lima aunque Render trabaje en
+UTC.
 
 Si una tarea del backend falla, `SchedulingConfig` la registra como incidencia `TAREA_PROGRAMADA_FALLIDA`: queda en
 el log con nivel ERROR y se avisa por correo al administrador. Si falla un workflow, GitHub avisa por correo al

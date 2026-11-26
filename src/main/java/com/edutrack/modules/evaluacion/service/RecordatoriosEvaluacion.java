@@ -40,7 +40,7 @@ public class RecordatoriosEvaluacion {
     private final Incidencias         incidencias;
 
     /** Todos los días a las 10:00. Cada institución por separado: las notificaciones deben quedar en la suya. */
-    @Scheduled(cron = "0 0 10 * * *")
+    @Scheduled(cron = "0 0 10 * * *", zone = "America/Lima")
     public void recordar() {
         for (Institucion institucion : institucionService.getActivas()) {
             TenantContext.set(institucion.getId());
