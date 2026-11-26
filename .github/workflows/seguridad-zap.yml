@@ -1,0 +1,38 @@
+# Pruebas de seguridad con OWASP ZAP (escaneo pasivo «baseline») contra producción: la API en Render y la web en
+# Vercel. El modo baseline solo navega y analiza las respuestas (cabeceras de seguridad, cookies, CORS, fugas de
+# información); no envía ataques ni modifica datos, por eso es seguro correrlo contra producción.
+# Todos los lunes a las 06:00 de Lima y a mano desde Actions (Run workflow).
+# Los reportes (HTML, Markdown y JSON) quedan como artefactos 90 días; el resumen aparece en la ejecución.
+name: seguridad-zap
+
+on:
+  schedule:
+    - cron: '0 11 * * 1'
+  workflow_dispatch:
+
+jobs:
+  zap:
+    name: OWASP ZAP baseline (${{ matrix.objetivo.nombre }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        objetivo:
+          - nombre: api
+            url: https://edutrack-backend-4iqu.onrender.com/actuator/health
+          - nombre: web
+            url: https://edutrack-ten-xi.vercel.app/
+    steps:
+      # Render gratis duerme sin tráfico: se despierta antes para que ZAP no mida el arranque
+      - name: Despertar el servicio
+        run: curl -s -o /dev/null --max-time 90 "${{ matrix.objetivo.url }}" || true
+
+      - name: Escaneo pasivo con ZAP
+        uses: zaproxy/action-baseline@v0.14.0
+        with:
+          target: ${{ matrix.objetivo.url }}
+          cmd_options: '-a -j'
+          allow_issue_writing: false
+          fail_action: false
+          artifact_name: zap-${{ matrix.objetivo.nombre }}
