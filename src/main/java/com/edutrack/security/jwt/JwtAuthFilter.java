@@ -1,6 +1,8 @@
 package com.edutrack.security.jwt;
 // Filtro: valida JWT en cada request y establece contexto
+import com.edutrack.modules.usuario.entity.Usuario;
 import com.edutrack.shared.tenant.TenantContext;
+import org.slf4j.MDC;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -36,6 +38,12 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                             new UsernamePasswordAuthenticationToken(userDetails, null, userDetails.getAuthorities());
                     auth.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
                     SecurityContextHolder.getContext().setAuthentication(auth);
+                    // Contexto para los logs de esta petición (id y rol, nunca el correo); FiltroCorrelacion lo limpia
+                    if (userDetails instanceof Usuario u) {
+                        MDC.put("usuarioId", String.valueOf(u.getId()));
+                        MDC.put("rol", String.valueOf(u.getRol()));
+                    }
+                    if (TenantContext.get() != null) MDC.put("institucionId", String.valueOf(TenantContext.get()));
                 }
             }
             filterChain.doFilter(request, response);

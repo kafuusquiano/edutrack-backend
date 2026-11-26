@@ -1,6 +1,8 @@
 package com.edutrack.modules.asistente.service;
 
 import com.edutrack.modules.asistente.dto.Fuente;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -31,6 +33,8 @@ public class ClienteGemini {
     private String geminiModel;
 
     private final ObjectMapper objectMapper;
+    // Métrica edutrack.gemini.llamadas: duración de cada llamada y su resultado (ok, error_<código>, excepcion)
+    private final MeterRegistry meterRegistry;
 
     private static final String GEMINI_BASE_URL =
             "https://generativelanguage.googleapis.com/v1beta/models/";
@@ -42,6 +46,24 @@ public class ClienteGemini {
     private static final Duration ESPERA_RESPUESTA = Duration.ofSeconds(60);
 
     public String callGemini(String body) throws Exception {
+        Timer.Sample muestra = Timer.start(meterRegistry);
+        String resultado = "excepcion";
+        try {
+            String response = llamar(body);
+            int code = objectMapper.readTree(response).path("error").path("code").asInt(0);
+            resultado = code == 0 ? "ok" : "error_" + code;
+            return response;
+        } finally {
+            muestra.stop(Timer.builder("edutrack.gemini.llamadas")
+                    .description("Llamadas de EduBot a la API de Gemini")
+                    .tag("modelo", geminiModel)
+                    .tag("resultado", resultado)
+                    .publishPercentiles(0.5, 0.95)
+                    .register(meterRegistry));
+        }
+    }
+
+    private String llamar(String body) throws Exception {
         // La API key va en el header, no en la URL, para que no quede en logs
         HttpRequest req = HttpRequest.newBuilder()
                 .uri(URI.create(GEMINI_BASE_URL + geminiModel + ":generateContent"))

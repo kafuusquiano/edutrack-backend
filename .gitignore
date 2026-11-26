@@ -12,3 +12,8 @@ target/
 
 # Python (verificacion/)
 __pycache__/
+
+# Respaldos de la base de datos (scripts/backup_bd.sh): nunca al repositorio
+respaldos/
+*.sql.gz
+*.sql.gz.gpg

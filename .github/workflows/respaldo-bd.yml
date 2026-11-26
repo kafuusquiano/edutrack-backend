@@ -1,0 +1,120 @@
+# Respaldo automático de la base de datos de producción (Aiven MySQL) y prueba de restauración.
+# Todos los días a las 03:00 de Lima (08:00 UTC) y a mano desde la pestaña Actions (Run workflow).
+#
+# 1. respaldo: mysqldump de Aiven con scripts/backup_bd.sh, cifrado con GPG (AES-256), guardado como artefacto
+#    del workflow durante 30 días (rotación automática: GitHub borra los vencidos).
+# 2. prueba-restauracion: levanta un MySQL 8.4 desechable, restaura el respaldo con scripts/restaurar_bd.sh y
+#    comprueba tablas, versión de Flyway y usuarios. Un respaldo que no se puede restaurar no sirve.
+#
+# Secretos del repositorio (Settings → Secrets and variables → Actions):
+#   AIVEN_DB_HOST, AIVEN_DB_PORT, AIVEN_DB_NAME, AIVEN_DB_USER, AIVEN_DB_PASSWORD, BACKUP_PASSPHRASE
+# Si falla, GitHub envía un correo al dueño del repositorio.
+name: respaldo-bd
+
+on:
+  schedule:
+    - cron: '0 8 * * *'
+  workflow_dispatch:
+
+# Nunca dos respaldos a la vez
+concurrency:
+  group: respaldo-bd
+  cancel-in-progress: false
+
+jobs:
+  respaldo:
+    name: Respaldar la base de producción
+    runs-on: ubuntu-latest
+    outputs:
+      archivo: ${{ steps.dump.outputs.archivo }}
+      tablas: ${{ steps.dump.outputs.tablas }}
+      tamano: ${{ steps.dump.outputs.tamano }}
+    steps:
+      - name: Obtener los scripts
+        uses: actions/checkout@v4
+
+      - name: Comprobar que los secretos existen
+        env:
+          DB_HOST: ${{ secrets.AIVEN_DB_HOST }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          if [ -z "$DB_HOST" ] || [ -z "$BACKUP_PASSPHRASE" ]; then
+            echo "::error::Faltan los secretos AIVEN_DB_* o BACKUP_PASSPHRASE (ver la cabecera de este workflow)"
+            exit 1
+          fi
+
+      - name: Cliente MySQL
+        run: mysqldump --version
+
+      - name: Respaldo con mysqldump (cifrado)
+        id: dump
+        env:
+          DB_HOST: ${{ secrets.AIVEN_DB_HOST }}
+          DB_PORT: ${{ secrets.AIVEN_DB_PORT }}
+          DB_NAME: ${{ secrets.AIVEN_DB_NAME }}
+          DB_USER: ${{ secrets.AIVEN_DB_USER }}
+          DB_PASSWORD: ${{ secrets.AIVEN_DB_PASSWORD }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+          BACKUP_DIR: respaldos
+        run: bash scripts/backup_bd.sh
+
+      - name: Guardar el respaldo (30 días)
+        uses: actions/upload-artifact@v4
+        with:
+          name: respaldo-${{ github.run_number }}
+          path: respaldos/
+          retention-days: 30
+          if-no-files-found: error
+
+  prueba-restauracion:
+    name: Probar la restauración en un MySQL desechable
+    needs: respaldo
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: prueba
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -pprueba"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    steps:
+      - name: Obtener los scripts
+        uses: actions/checkout@v4
+
+      - name: Descargar el respaldo
+        uses: actions/download-artifact@v4
+        with:
+          name: respaldo-${{ github.run_number }}
+          path: respaldos/
+
+      - name: Restaurar y verificar
+        id: restaurar
+        env:
+          CONFIRMAR: si
+          DB_HOST: 127.0.0.1
+          DB_PORT: '3306'
+          DB_NAME: edutrack_restaurada
+          DB_USER: root
+          DB_PASSWORD: prueba
+          DB_SSL: DISABLED
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: bash scripts/restaurar_bd.sh "${{ needs.respaldo.outputs.archivo }}"
+
+      - name: Resumen
+        run: |
+          {
+            echo "### Respaldo de la base de datos"
+            echo ""
+            echo "| Dato | Valor |"
+            echo "|---|---|"
+            echo "| Archivo | \`$(basename '${{ needs.respaldo.outputs.archivo }}')\` |"
+            echo "| Tamaño | ${{ needs.respaldo.outputs.tamano }} |"
+            echo "| Tablas respaldadas | ${{ needs.respaldo.outputs.tablas }} |"
+            echo "| Tablas restauradas | ${{ steps.restaurar.outputs.tablas }} |"
+            echo "| Versión del esquema | V${{ steps.restaurar.outputs.version }} |"
+            echo "| Usuarios | ${{ steps.restaurar.outputs.usuarios }} |"
+            echo "| Conservación | 30 días |"
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -7,8 +7,14 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.ProviderManager;
+import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
+import org.springframework.security.core.userdetails.User;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
@@ -36,7 +42,46 @@ public class SecurityConfig {
     @Value("${app.cors.origins}")
     private String allowedOrigins;
 
+    // Credenciales para leer las métricas de /actuator (Prometheus, Grafana o un script). Vacías = solo health e info
+    @Value("${app.monitoreo.usuario:}")
+    private String monitoreoUsuario;
+
+    @Value("${app.monitoreo.password:}")
+    private String monitoreoPassword;
+
+    /**
+     * Cadena propia para /actuator, separada de la del JWT: las herramientas de monitoreo no pueden renovar un token
+     * de sesión, así que leen las métricas con HTTP Basic y un usuario que solo existe para eso (no es un usuario
+     * de EduTrack ni toca la base de datos). health e info siguen públicos para UptimeRobot y Render.
+     */
     @Bean
+    @Order(1)
+    public SecurityFilterChain actuatorFilterChain(HttpSecurity http, PasswordEncoder encoder) throws Exception {
+        boolean conCredenciales = !monitoreoUsuario.isBlank() && !monitoreoPassword.isBlank();
+        http
+            .securityMatcher("/actuator/**")
+            .csrf(csrf -> csrf.disable())
+            .sessionManagement(sess -> sess.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+            .authorizeHttpRequests(auth -> {
+                auth.requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info").permitAll();
+                if (conCredenciales) auth.anyRequest().hasRole("MONITOREO");
+                else auth.anyRequest().denyAll();
+            })
+            .httpBasic(Customizer.withDefaults());
+        if (conCredenciales) {
+            UserDetails monitor = User.withUsername(monitoreoUsuario)
+                    .password(encoder.encode(monitoreoPassword))
+                    .roles("MONITOREO")
+                    .build();
+            DaoAuthenticationProvider proveedor = new DaoAuthenticationProvider(new InMemoryUserDetailsManager(monitor));
+            proveedor.setPasswordEncoder(encoder);
+            http.authenticationManager(new ProviderManager(proveedor));
+        }
+        return http.build();
+    }
+
+    @Bean
+    @Order(2)
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         http
             // Usa el bean corsConfigurationSource definido abajo

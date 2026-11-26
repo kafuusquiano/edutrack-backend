@@ -1,0 +1,25 @@
+# Chequeo de salud de producción cada hora (complementa a UptimeRobot, que mira cada 5 minutos).
+# Comprueba /actuator/health (status UP), /actuator/info y la portada de Vercel, con tiempos de respuesta
+# y nivel INFO / WARN (lento) / ERROR (caído). Si algo está caído el job falla y GitHub avisa por correo.
+# Se puede lanzar a mano desde Actions (Run workflow). URLs opcionales en variables API_URL y WEB_URL.
+name: salud-produccion
+
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+jobs:
+  salud:
+    name: Verificar API y web
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Obtener los scripts
+        uses: actions/checkout@v4
+
+      - name: Chequeo de salud
+        env:
+          API_URL: ${{ vars.API_URL }}
+          WEB_URL: ${{ vars.WEB_URL }}
+        run: bash scripts/verificar_salud.sh
