@@ -1,2 +1,4 @@
 # Los scripts de bash deben conservar LF (con CRLF fallan al ejecutarse)
 *.sh text eol=lf
+# Los scripts de Bash corren en Linux (GitHub Actions): siempre con fin de línea LF
+*.sh text eol=lf
