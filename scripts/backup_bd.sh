@@ -25,7 +25,8 @@ log() { echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) [$1] respaldo: $2"; }
 
 mkdir -p "$BACKUP_DIR"
 marca="$(date -u +%Y%m%d_%H%M%S)"
-archivo="$BACKUP_DIR/edutrack_${DB_NAME}_${marca}.sql.gz"
+# El nombre no lleva DB_NAME: en GitHub Actions es un secreto y GitHub ocultaría cualquier texto que lo contenga
+archivo="$BACKUP_DIR/respaldo_bd_${marca}.sql.gz"
 
 log INFO "inicio ${DB_NAME}@${DB_HOST}:${DB_PORT}"
 inicio=$(date +%s)

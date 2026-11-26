@@ -26,7 +26,6 @@ jobs:
     name: Respaldar la base de producción
     runs-on: ubuntu-latest
     outputs:
-      archivo: ${{ steps.dump.outputs.archivo }}
       tablas: ${{ steps.dump.outputs.tablas }}
       tamano: ${{ steps.dump.outputs.tamano }}
     steps:
@@ -101,7 +100,11 @@ jobs:
           DB_PASSWORD: prueba
           DB_SSL: DISABLED
           BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
-        run: bash scripts/restaurar_bd.sh "${{ needs.respaldo.outputs.archivo }}"
+        # La ruta se busca aquí: como salida del job anterior GitHub la ocultaría (contiene valores de secretos)
+        run: |
+          archivo=$(ls -1 respaldos/respaldo_bd_*.sql.gz.gpg | head -n 1)
+          echo "archivo=$(basename "$archivo")" >> "$GITHUB_OUTPUT"
+          bash scripts/restaurar_bd.sh "$archivo"
 
       - name: Resumen
         run: |
@@ -110,7 +113,7 @@ jobs:
             echo ""
             echo "| Dato | Valor |"
             echo "|---|---|"
-            echo "| Archivo | \`$(basename '${{ needs.respaldo.outputs.archivo }}')\` |"
+            echo "| Archivo | \`${{ steps.restaurar.outputs.archivo }}\` |"
             echo "| Tamaño | ${{ needs.respaldo.outputs.tamano }} |"
             echo "| Tablas respaldadas | ${{ needs.respaldo.outputs.tablas }} |"
             echo "| Tablas restauradas | ${{ steps.restaurar.outputs.tablas }} |"

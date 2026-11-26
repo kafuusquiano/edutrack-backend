@@ -71,7 +71,7 @@ dueño del repositorio.
    ```bash
    CONFIRMAR=si DB_SSL=REQUIRED DB_HOST=<host Aiven> DB_PORT=<puerto> DB_NAME=edutrack \
    DB_USER=avnadmin DB_PASSWORD=<clave> BACKUP_PASSPHRASE=<frase> \
-     ./scripts/restaurar_bd.sh respaldos/edutrack_edutrack_AAAAMMDD_HHMMSS.sql.gz.gpg
+     ./scripts/restaurar_bd.sh respaldos/respaldo_bd_AAAAMMDD_HHMMSS.sql.gz.gpg
    ```
 4. Comprueba que la versión del esquema que informa el script coincida con la última migración de `db/migration`.
 5. Reanuda el backend en Render y corre `./scripts/verificar_salud.sh`.

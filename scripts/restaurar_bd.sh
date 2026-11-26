@@ -3,7 +3,7 @@
 #  Restaura un respaldo hecho por backup_bd.sh (.sql.gz o .sql.gz.gpg)
 #
 #  Uso:   CONFIRMAR=si DB_HOST=... DB_PORT=... DB_NAME=... DB_USER=... DB_PASSWORD=... \
-#           ./scripts/restaurar_bd.sh respaldos/edutrack_edutrack_20261126_080000.sql.gz.gpg
+#           ./scripts/restaurar_bd.sh respaldos/respaldo_bd_20261126_080000.sql.gz.gpg
 #  Opcional:
 #    BACKUP_PASSPHRASE  necesaria si el archivo está cifrado (.gpg)
 #    DB_SSL             REQUIRED o DISABLED (por defecto DISABLED: lo normal es restaurar en un MySQL de prueba)
